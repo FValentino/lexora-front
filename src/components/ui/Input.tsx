@@ -4,6 +4,7 @@ type InputProps = {
 	type?: "text" | "email" | "password";
 	placeholder?: string;
 	required?: boolean;
+	defaultValue?: string;
 };
 
 export default function Input({
@@ -12,6 +13,7 @@ export default function Input({
 	type = "text",
 	placeholder,
 	required,
+	defaultValue,
 }: InputProps) {
 	return (
 		<div className="w-full flex flex-col justify-center items-center my-3">
@@ -24,7 +26,8 @@ export default function Input({
 				name={name} 
 				type={type} 
 				placeholder={placeholder} 
-				required={required} />
+				required={required}
+				defaultValue={defaultValue} />
 		</div>
 	);
 }
