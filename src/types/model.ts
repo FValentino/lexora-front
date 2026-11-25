@@ -35,4 +35,7 @@ export type ModelInput = {
   limitations?: string | null;
   requirements?: string | null;
   documentation?: string | null;
+  categoryId?: string | null;
+  jurisdictionId?: string | null;
+  visibility?: ModelVisibility;
 };
