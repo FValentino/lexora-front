@@ -5,8 +5,10 @@ import { useRouter } from "next/navigation";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import Textarea from "@/components/ui/Textarea";
+import Select from "@/components/ui/Select";
 import { AlertIcon } from "@/components/icons";
-import type { Model, ModelInput } from "@/types/model";
+import { useCatalogs, categoryPath } from "@/hooks/useCatalogs";
+import type { Model, ModelInput, ModelVisibility } from "@/types/model";
 
 type ModelFormProps = {
   model?: Model;
@@ -21,15 +23,32 @@ function readOptional(formData: FormData, name: string) {
   return value === "" ? null : value;
 }
 
+const jsonRequest = {
+  headers: { "Content-Type": "application/json" },
+  credentials: "include" as const,
+};
+
 export default function ModelForm({ model }: ModelFormProps) {
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const router = useRouter();
+  const { catalogs, hasError: catalogsFailed } = useCatalogs();
+
+  const categories = catalogs?.categories ?? [];
+  const categoryOptions = categories
+    .map((category) => ({ value: category.id, label: categoryPath(category, categories) }))
+    .sort((a, b) => a.label.localeCompare(b.label));
+  const jurisdictionOptions = (catalogs?.jurisdictions ?? []).map((jurisdiction) => ({
+    value: jurisdiction.id,
+    label: jurisdiction.name,
+  }));
+  const currentVisibility = model?.visibility ?? "institution";
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     const formData = new FormData(event.currentTarget);
+    const visibility = readText(formData, "visibility") as ModelVisibility;
     const data: ModelInput = {
       title: readText(formData, "title"),
       slug: readText(formData, "slug"),
@@ -40,6 +59,8 @@ export default function ModelForm({ model }: ModelFormProps) {
       limitations: readOptional(formData, "limitations"),
       requirements: readOptional(formData, "requirements"),
       documentation: readOptional(formData, "documentation"),
+      categoryId: readOptional(formData, "categoryId"),
+      jurisdictionId: readOptional(formData, "jurisdictionId"),
     };
 
     setError(null);
@@ -47,11 +68,23 @@ export default function ModelForm({ model }: ModelFormProps) {
 
     try {
       const response = await fetch(model ? `/api/v1/models/${model.id}` : "/api/v1/models", {
+        ...jsonRequest,
         method: model ? "PATCH" : "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify(data),
+        body: JSON.stringify(model ? data : { ...data, visibility }),
       });
+
+      if (response.ok && model && visibility !== model.visibility) {
+        const visibilityResponse = await fetch(`/api/v1/models/${model.id}/visibility`, {
+          ...jsonRequest,
+          method: "PATCH",
+          body: JSON.stringify({ visibility }),
+        });
+
+        if (!visibilityResponse.ok) {
+          setError("Se guardaron los cambios, pero no se pudo cambiar la visibilidad.");
+          return;
+        }
+      }
 
       if (response.ok) {
         router.push("/biblioteca");
@@ -60,6 +93,8 @@ export default function ModelForm({ model }: ModelFormProps) {
 
       if (response.status === 409) {
         setError("Ya existe un modelo con ese slug.");
+      } else if (response.status === 422) {
+        setError("La categoría o la jurisdicción elegida no existe.");
       } else if (response.status === 404) {
         setError("El modelo ya no existe.");
       } else {
@@ -83,6 +118,40 @@ export default function ModelForm({ model }: ModelFormProps) {
       <Textarea label="Limitaciones" name="limitations" rows={2} defaultValue={model?.limitations ?? undefined} />
       <Textarea label="Requisitos" name="requirements" rows={2} defaultValue={model?.requirements ?? undefined} />
       <Textarea label="Documentación" name="documentation" rows={2} defaultValue={model?.documentation ?? undefined} />
+
+      <Select
+        key={catalogs ? "category-ready" : "category-loading"}
+        label="Categoría"
+        name="categoryId"
+        placeholder={catalogs ? "Sin categoría" : "Cargando..."}
+        options={categoryOptions}
+        disabled={!catalogs}
+        defaultValue={model?.categoryId ?? undefined}
+      />
+      <Select
+        key={catalogs ? "jurisdiction-ready" : "jurisdiction-loading"}
+        label="Jurisdicción"
+        name="jurisdictionId"
+        placeholder={catalogs ? "Sin jurisdicción" : "Cargando..."}
+        options={jurisdictionOptions}
+        disabled={!catalogs}
+        defaultValue={model?.jurisdictionId ?? undefined}
+      />
+      {catalogsFailed && (
+        <p className="text-center text-sm text-red-700">No se pudieron cargar las categorías y jurisdicciones.</p>
+      )}
+
+      <fieldset className="my-3 flex flex-col items-center gap-2">
+        <legend className="mb-2 w-full text-center text-lg font-bold">Visibilidad</legend>
+        <label className="flex items-center gap-2">
+          <input type="radio" name="visibility" value="institution" defaultChecked={currentVisibility === "institution"} className="size-4 accent-accent" />
+          Todo el estudio
+        </label>
+        <label className="flex items-center gap-2">
+          <input type="radio" name="visibility" value="private" defaultChecked={currentVisibility === "private"} className="size-4 accent-accent" />
+          Solo yo
+        </label>
+      </fieldset>
 
       {error && (
         <div role="alert" className="mb-3 flex items-center justify-center gap-2 rounded-2xl border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-700">
