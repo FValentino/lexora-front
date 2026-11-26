@@ -8,6 +8,7 @@ import Textarea from "@/components/ui/Textarea";
 import Select from "@/components/ui/Select";
 import { AlertIcon } from "@/components/icons";
 import { useCatalogs, categoryPath } from "@/hooks/useCatalogs";
+import { validateModel, type ModelFieldErrors } from "@/lib/modelValidation";
 import type { Model, ModelInput, ModelVisibility } from "@/types/model";
 
 type ModelFormProps = {
@@ -23,6 +24,10 @@ function readOptional(formData: FormData, name: string) {
   return value === "" ? null : value;
 }
 
+function focusField(name: string) {
+  document.getElementById(name)?.focus();
+}
+
 const jsonRequest = {
   headers: { "Content-Type": "application/json" },
   credentials: "include" as const,
@@ -31,6 +36,7 @@ const jsonRequest = {
 export default function ModelForm({ model }: ModelFormProps) {
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<ModelFieldErrors>({});
   const router = useRouter();
   const { catalogs, hasError: catalogsFailed } = useCatalogs();
 
@@ -63,6 +69,17 @@ export default function ModelForm({ model }: ModelFormProps) {
       jurisdictionId: readOptional(formData, "jurisdictionId"),
     };
 
+    const errors = validateModel(data);
+    const firstInvalidField = Object.keys(errors)[0];
+
+    setFieldErrors(errors);
+
+    if (firstInvalidField) {
+      setError("Revisá los campos marcados en rojo.");
+      focusField(firstInvalidField);
+      return;
+    }
+
     setError(null);
     setIsSaving(true);
 
@@ -92,28 +109,30 @@ export default function ModelForm({ model }: ModelFormProps) {
       }
 
       if (response.status === 409) {
-        setError("Ya existe un modelo con ese slug.");
+        setFieldErrors({ slug: "Ya existe un modelo con ese slug. Probá con otro." });
+        setError("Revisá los campos marcados en rojo.");
+        focusField("slug");
       } else if (response.status === 422) {
-        setError("La categoría o la jurisdicción elegida no existe.");
+        setError("La categoría o la jurisdicción elegida no existe. Elegí otra.");
       } else if (response.status === 404) {
         setError("El modelo ya no existe.");
       } else {
         setError("No se pudo guardar el modelo. Intentá de nuevo.");
       }
     } catch {
-      setError("No se pudo conectar con el servidor.");
+      setError("No se pudo conectar con el servidor. Revisá tu conexión e intentá de nuevo.");
     } finally {
       setIsSaving(false);
     }
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col w-full">
-      <Input label="Título" name="title" required defaultValue={model?.title} />
-      <Input label="Slug" name="slug" placeholder="carta-documento-haberes" required defaultValue={model?.slug} />
-      <Textarea label="Resumen" name="summary" rows={2} required defaultValue={model?.summary} />
-      <Textarea label="Propósito" name="purpose" rows={2} required defaultValue={model?.purpose} />
-      <Textarea label="Contenido (Markdown)" name="contentMd" rows={12} required defaultValue={model?.contentMd} />
+    <form onSubmit={handleSubmit} noValidate className="flex flex-col w-full">
+      <Input label="Título" name="title" required defaultValue={model?.title} error={fieldErrors.title} />
+      <Input label="Slug" name="slug" placeholder="carta-documento-haberes" required defaultValue={model?.slug} error={fieldErrors.slug} />
+      <Textarea label="Resumen" name="summary" rows={2} required defaultValue={model?.summary} error={fieldErrors.summary} />
+      <Textarea label="Propósito" name="purpose" rows={2} required defaultValue={model?.purpose} error={fieldErrors.purpose} />
+      <Textarea label="Contenido (Markdown)" name="contentMd" rows={12} required defaultValue={model?.contentMd} error={fieldErrors.contentMd} />
       <Textarea label="Cuándo usarlo" name="whenToUse" rows={2} defaultValue={model?.whenToUse ?? undefined} />
       <Textarea label="Limitaciones" name="limitations" rows={2} defaultValue={model?.limitations ?? undefined} />
       <Textarea label="Requisitos" name="requirements" rows={2} defaultValue={model?.requirements ?? undefined} />
