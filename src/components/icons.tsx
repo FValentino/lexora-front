@@ -46,3 +46,20 @@ export function AlertIcon({ className = "size-5" }: IconProps) {
         </svg>
     );
 }
+
+export function CopyIcon({ className = "size-4" }: IconProps) {
+    return (
+        <svg {...base} className={className}>
+            <rect x="9" y="9" width="11" height="11" rx="2" />
+            <path d="M5 15V6a2 2 0 0 1 2-2h9" />
+        </svg>
+    );
+}
+
+export function CheckIcon({ className = "size-4" }: IconProps) {
+    return (
+        <svg {...base} className={className}>
+            <path d="M5 12l5 5L20 7" />
+        </svg>
+    );
+}

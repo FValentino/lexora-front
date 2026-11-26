@@ -6,6 +6,7 @@ import ModelForm from "@/components/ModelForm";
 import EmptyState from "@/components/ui/EmptyState";
 import { BookIcon } from "@/components/icons";
 import type { Model } from "@/types/model";
+import CopyButton from "@/components/CopyButton";
 
 type LoadStatus = "loading" | "ready" | "not-found" | "error";
 
@@ -65,7 +66,10 @@ export default function EditModelPage() {
 
   return (
     <>
-      <h1 className="text-2xl md:text-3xl font-bold mb-4">Editar modelo</h1>
+      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <h1 className="text-2xl md:text-3xl font-bold">Editar modelo</h1>
+        <CopyButton text={model.contentMd} />
+      </div>
       <div className="rounded-3xl bg-white p-6 shadow-xl shadow-slate-900/5 md:p-10">
         <ModelForm model={model} />
       </div>
