@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { models } from "@/mocks/models";
 import type { ModelInput } from "@/types/model";
+import { referencesExist } from "@/mocks/catalogs";
 
 type Context = {
   params: Promise<{ modelId: string }>;
@@ -34,6 +35,13 @@ export async function PATCH(request: Request, { params }: Context) {
     return NextResponse.json(
       { error: { code: "MODEL_SLUG_ALREADY_EXISTS", message: "A model with that slug already exists" } },
       { status: 409 }
+    );
+  }
+
+  if (!referencesExist(body.categoryId, body.jurisdictionId)) {
+    return NextResponse.json(
+      { error: { code: "MODEL_REFERENCE_NOT_FOUND", message: "Category or jurisdiction not found" } },
+      { status: 422 }
     );
   }
 

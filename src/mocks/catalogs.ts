@@ -14,3 +14,9 @@ export const jurisdictions: Jurisdiction[] = [
   { id: "j0000000-0000-4000-8000-000000000003", name: "Provincia de Buenos Aires", scope: "provincial" },
   { id: "j0000000-0000-4000-8000-000000000004", name: "Santa Fe", scope: "provincial" },
 ];
+
+export function referencesExist(categoryId?: string | null, jurisdictionId?: string | null) {
+  const categoryOk = !categoryId || categories.some((category) => category.id === categoryId);
+  const jurisdictionOk = !jurisdictionId || jurisdictions.some((jurisdiction) => jurisdiction.id === jurisdictionId);
+  return categoryOk && jurisdictionOk;
+}
