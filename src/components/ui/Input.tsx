@@ -1,7 +1,7 @@
 type InputProps = {
 	label: string;
 	name: string;
-	type?: "text" | "email" | "password";
+	type?: "text" | "email" | "password" | "url" | "date";
 	placeholder?: string;
 	required?: boolean;
 	defaultValue?: string;

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { SOURCE_TYPE_LABELS, type Source } from "@/types/source";
+import SourceFormDialog from "@/components/SourceFormDialog";
 
 type SourcesFieldProps = {
   selected: Source[];
@@ -25,6 +26,7 @@ export default function SourcesField({ selected, onChange }: SourcesFieldProps) 
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Source[]>([]);
   const [hasError, setHasError] = useState(false);
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
 
   useEffect(() => {
     const timer = setTimeout(async () => {
@@ -51,6 +53,14 @@ export default function SourcesField({ selected, onChange }: SourcesFieldProps) 
 
   const selectedIds = new Set(selected.map((source) => source.id));
   const available = results.filter((source) => !selectedIds.has(source.id));
+
+  function handleSourceCreated(source: Source) {
+    if (!selectedIds.has(source.id)) {
+      onChange([...selected, source]);
+    }
+
+    setIsDialogOpen(false);
+  }
 
   return (
     <fieldset className="my-3 flex flex-col items-center gap-3">
@@ -109,6 +119,18 @@ export default function SourcesField({ selected, onChange }: SourcesFieldProps) 
             </li>
           ))}
         </ul>
+      )}
+
+      <button
+        type="button"
+        onClick={() => setIsDialogOpen(true)}
+        className="text-sm font-semibold text-accent hover:underline"
+      >
+        + Nueva fuente
+      </button>
+
+      {isDialogOpen && (
+        <SourceFormDialog onClose={() => setIsDialogOpen(false)} onSelect={handleSourceCreated} />
       )}
     </fieldset>
   );
