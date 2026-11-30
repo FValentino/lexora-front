@@ -7,30 +7,38 @@ import EmptyState from "@/components/ui/EmptyState";
 import { BookIcon } from "@/components/icons";
 import type { Model } from "@/types/model";
 import CopyButton from "@/components/CopyButton";
+import type { Source } from "@/types/source";
 
 type LoadStatus = "loading" | "ready" | "not-found" | "error";
 
 export default function EditModelPage() {
   const { modelId } = useParams<{ modelId: string }>();
   const [model, setModel] = useState<Model | null>(null);
+  const [sources, setSources] = useState<Source[]>([]);
   const [status, setStatus] = useState<LoadStatus>("loading");
 
   useEffect(() => {
     async function loadModel() {
       try {
-        const response = await fetch(`/api/v1/models/${modelId}`, { credentials: "include" });
+        const [modelResponse, sourcesResponse] = await Promise.all([
+          fetch(`/api/v1/models/${modelId}`, { credentials: "include" }),
+          fetch(`/api/v1/models/${modelId}/sources`, { credentials: "include" }),
+        ]);
 
-        if (response.status === 404) {
+        if (modelResponse.status === 404) {
           setStatus("not-found");
           return;
         }
 
-        if (!response.ok) {
+        if (!modelResponse.ok || !sourcesResponse.ok) {
           setStatus("error");
           return;
         }
 
-        setModel(await response.json());
+        const sourcesBody: { items: Source[] } = await sourcesResponse.json();
+
+        setModel(await modelResponse.json());
+        setSources(sourcesBody.items);
         setStatus("ready");
       } catch {
         setStatus("error");
@@ -71,7 +79,7 @@ export default function EditModelPage() {
         <CopyButton text={model.contentMd} />
       </div>
       <div className="rounded-3xl bg-white p-6 shadow-xl shadow-slate-900/5 md:p-10">
-        <ModelForm model={model} />
+        <ModelForm model={model} initialSources={sources} />
       </div>
     </>
   );

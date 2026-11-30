@@ -10,9 +10,13 @@ import { AlertIcon } from "@/components/icons";
 import { useCatalogs, categoryPath } from "@/hooks/useCatalogs";
 import { validateModel, type ModelFieldErrors } from "@/lib/modelValidation";
 import type { Model, ModelInput, ModelVisibility } from "@/types/model";
+import SourcesField from "@/components/SourcesField";
+import { syncModelSources } from "@/lib/syncModelSources";
+import type { Source } from "@/types/source";
 
 type ModelFormProps = {
   model?: Model;
+  initialSources?: Source[];
 };
 
 function readText(formData: FormData, name: string) {
@@ -33,10 +37,11 @@ const jsonRequest = {
   credentials: "include" as const,
 };
 
-export default function ModelForm({ model }: ModelFormProps) {
+export default function ModelForm({ model, initialSources = [] }: ModelFormProps) {
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<ModelFieldErrors>({});
+  const [selectedSources, setSelectedSources] = useState<Source[]>(initialSources);
   const router = useRouter();
   const { catalogs, hasError: catalogsFailed } = useCatalogs();
 
@@ -104,6 +109,14 @@ export default function ModelForm({ model }: ModelFormProps) {
       }
 
       if (response.ok) {
+        const savedModel: Model = await response.json();
+        const sourcesSaved = await syncModelSources(savedModel.id, initialSources, selectedSources);
+
+        if (!sourcesSaved) {
+          setError("El modelo se guardó, pero no se pudieron actualizar todas las fuentes.");
+          return;
+        }
+
         router.push("/biblioteca");
         return;
       }
@@ -171,6 +184,8 @@ export default function ModelForm({ model }: ModelFormProps) {
           Solo yo
         </label>
       </fieldset>
+
+      <SourcesField selected={selectedSources} onChange={setSelectedSources} />
 
       {error && (
         <div role="alert" className="mb-3 flex items-center justify-center gap-2 rounded-2xl border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-700">
