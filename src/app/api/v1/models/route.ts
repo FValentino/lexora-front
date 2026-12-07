@@ -1,7 +1,12 @@
 import { NextResponse } from "next/server";
 import { models } from "@/mocks/models";
 import type { Model, ModelInput } from "@/types/model";
-import { referencesExist } from "@/mocks/catalogs";
+import { categories, referencesExist } from "@/mocks/catalogs";
+
+function categoryTreeIds(rootId: string): string[] {
+  const children = categories.filter((category) => category.parentId === rootId);
+  return [rootId, ...children.flatMap((child) => categoryTreeIds(child.id))];
+}
 
 export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
@@ -12,9 +17,10 @@ export async function GET(request: Request) {
   const page = Math.max(Number(params.get("page")) || 1, 1);
   const limit = Math.max(Number(params.get("limit")) || 10, 1);
 
+  const allowedCategories = categoryId ? categoryTreeIds(categoryId) : null;
   const filtered = models.filter((model) => {
     if (q && !`${model.title} ${model.summary}`.toLowerCase().includes(q)) return false;
-    if (categoryId && model.categoryId !== categoryId) return false;
+    if (allowedCategories && !allowedCategories.includes(model.categoryId ?? "")) return false;
     if (jurisdictionId && model.jurisdictionId !== jurisdictionId) return false;
     if (reviewStatus && model.status !== reviewStatus) return false;
     return true;

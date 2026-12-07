@@ -3,6 +3,7 @@
 import { useState } from "react";
 import ModelCard from "@/components/ModelCard";
 import ModelSearch from "@/components/ModelSearch";
+import LibraryFilters, { EMPTY_FILTERS, type LibraryFilterValues } from "@/components/LibraryFilters";
 import EmptyState from "@/components/ui/EmptyState";
 import { BookIcon } from "@/components/icons";
 import { categoryPath, useCatalogs } from "@/hooks/useCatalogs";
@@ -11,9 +12,12 @@ import { useModels } from "@/hooks/useModels";
 
 export default function ModelList() {
   const [query, setQuery] = useState("");
+  const [filters, setFilters] = useState<LibraryFilterValues>(EMPTY_FILTERS);
   const debouncedQuery = useDebouncedValue(query.trim(), 400);
-  const { data, status } = useModels({ q: debouncedQuery });
+  const { data, status } = useModels({ q: debouncedQuery, ...filters });
   const { catalogs } = useCatalogs();
+
+  const hasCriteria = debouncedQuery !== "" || Object.values(filters).some(Boolean);
 
   function categoryName(categoryId: string | null) {
     if (!catalogs) return null;
@@ -41,10 +45,10 @@ export default function ModelList() {
     }
 
     if (data.items.length === 0) {
-      return debouncedQuery ? (
+      return hasCriteria ? (
         <EmptyState
           title="No encontramos modelos"
-          description={`No hay resultados para "${debouncedQuery}".`}
+          description="Probá con otra búsqueda o quitá algunos filtros."
           icon={<BookIcon />}
         />
       ) : (
@@ -79,6 +83,7 @@ export default function ModelList() {
   return (
     <>
       <ModelSearch value={query} onChange={setQuery} />
+      <LibraryFilters values={filters} catalogs={catalogs} onChange={setFilters} />
       {renderResults()}
     </>
   );

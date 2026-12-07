@@ -6,6 +6,9 @@ type ModelsStatus = "loading" | "ready" | "error";
 
 export type ModelFilters = {
   q?: string;
+  categoryId?: string;
+  jurisdictionId?: string;
+  reviewStatus?: string;
 };
 
 export function useModels(filters: ModelFilters) {
