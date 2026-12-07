@@ -2,19 +2,19 @@
 
 Private data must not confirm that it exists. When a user cannot read a private resource, the API answers `404 Not Found`, not `403 Forbidden`. A `403` tells the caller "the resource is there, but not for you"; a `404` tells them nothing. That difference is the core of Lexora's authorization rule.
 
-All role and ownership decisions now come from one place: `src/services/authorization.service.ts`. Endpoints must not invent their own comparisons.
+All role and ownership decisions now come from one place: `src/shared/authorization/authorization.service.ts`. Endpoints must not invent their own comparisons.
 
 ## Quick path
 
 1. Read the authenticated principal from `res.locals.principal`.
 2. Call `canRead`, `canWrite`, `canReadCase`, or `canWriteCase`.
 3. Map a read denial to `404`; map a write denial on a visible resource to `403`.
-4. For source writes, `decideSourceWrite` from `src/services/source-policy.ts` returns `allow`, `not_found`, or `forbidden`.
-5. For list queries, add `buildVisibilityClause` from `src/services/visibility.ts` instead of filtering in memory.
+4. For source writes, `decideSourceWrite` from `src/domain/sources/services/source-policy.ts` returns `allow`, `not_found`, or `forbidden`.
+5. For list queries, add `buildVisibilityClause` from `src/shared/utils/visibility.ts` instead of filtering in memory.
 
 ## The principal
 
-`src/middlewares/authenticate.ts` verifies the session cookie, reloads the user from the database, and rejects inactive users or revoked sessions. It then sets:
+`src/shared/middlewares/authenticate.ts` verifies the session cookie, reloads the user from the database, and rejects inactive users or revoked sessions. It then sets:
 
 | Location | Value | Use |
 |----------|-------|-----|
@@ -103,7 +103,7 @@ if (!canReadCase(principal, role)) {
 }
 ```
 
-**Case status:** `GET /api/v1/cases/:caseId` is mounted in `src/routes/cases.routes.ts` and uses `src/middlewares/verifyCaseMembership.ts`. A member gets `200`; a non-member, including an admin without membership, gets `404 CASE_NOT_FOUND` before case data is read. List, create, update, archive, and membership management remain ML-09.
+**Case status:** `GET /api/v1/cases/:caseId` is mounted in `src/features/cases/routes/cases.routes.ts` and uses `src/features/cases/middlewares/verifyCaseMembership.ts`. A member gets `200`; a non-member, including an admin without membership, gets `404 CASE_NOT_FOUND` before case data is read. List, create, update, archive, and membership management remain ML-09.
 
 ## Incorrect examples
 

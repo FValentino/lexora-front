@@ -15,7 +15,7 @@ Change these defaults for your environment through `DEV_ADMIN_PASSWORD` and `DEV
 
 ## Why the old password is gone
 
-An earlier version committed the administrator password `LexoraAdmin2026!` in `src/scripts/seed-user.ts`. That value is in git history and must be treated as compromised. The new default is different on purpose. If any database still uses the old value, rotate it; do not restore the old literal.
+An earlier version committed the administrator password `LexoraAdmin2026!` in `src/shared/scripts/seed-user.ts`. That value is in git history and must be treated as compromised. The new default is different on purpose. If any database still uses the old value, rotate it; do not restore the old literal.
 
 ## Reseeding
 

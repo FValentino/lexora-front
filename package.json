@@ -6,13 +6,28 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "backend:dev": "tsx watch src/backend/server.ts",
+    "test:backend": "node --import tsx --test src/backend/shared/authorization/authorization.service.test.ts src/backend/shared/utils/visibility.test.ts src/backend/features/auth/services/session.service.test.ts src/backend/domain/models/services/model-query.test.ts src/backend/domain/sources/services/source-policy.test.ts src/backend/shared/utils/pagination.test.ts src/backend/domain/users/services/user-policy.test.ts src/backend/domain/categories/services/category-tree.test.ts src/backend/domain/users/schemas/users.schema.test.ts src/backend/domain/models/schemas/catalog.schema.test.ts src/backend/domain/sources/schemas/sources.schema.test.ts src/backend/shared/scripts/migration-files.test.ts",
+    "seed:users": "tsx src/backend/shared/scripts/seed-user.ts",
+    "migration:create": "tsx src/backend/shared/scripts/create-migration.ts",
+    "migration:run": "tsx src/backend/shared/scripts/migrate.ts run",
+    "migration:revert": "tsx src/backend/shared/scripts/migrate.ts undo"
   },
   "dependencies": {
     "next": "16.4.3",
     "react": "19.3.0",
     "react-dom": "19.3.0",
-    "react-markdown": "^10.1.0"
+    "react-markdown": "^10.1.0",
+    "bcrypt": "^6.0.0",
+    "cookie-parser": "^1.4.7",
+    "dotenv": "^18.0.9",
+    "express": "^5.3.0",
+    "jsonwebtoken": "^9.0.3",
+    "pg": "^8.23.1",
+    "reflect-metadata": "^0.2.2",
+    "typeorm": "^1.1.2",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "^4",
@@ -23,7 +38,15 @@
     "eslint": "^9",
     "eslint-config-next": "16.4.3",
     "tailwindcss": "^4",
-    "typescript": "^5"
+    "typescript": "^5",
+    "@types/bcrypt": "^6.0.0",
+    "@types/cookie-parser": "^1.4.10",
+    "@types/express": "^5.0.6",
+    "@types/jsonwebtoken": "^9.0.10",
+    "@types/pg": "^8.23.1",
+    "supabase": "^2.122.0",
+    "tsx": "^4.23.15"
   },
-  "packageManager": "pnpm@11.21.0"
+  "packageManager": "pnpm@11.21.0",
+  "type": "module"
 }

@@ -15,7 +15,7 @@ The goal: any teammate can create, apply, or revert a schema change without gues
 
 | Goal | Command | What it does |
 |------|---------|--------------|
-| Create a migration skeleton | `pnpm migration:create add-example-column` | Writes `src/migrations/<timestamp>-add-example-column.ts` without touching the database. |
+| Create a migration skeleton | `pnpm migration:create add-example-column` | Writes `src/backend/shared/migrations/<timestamp>-add-example-column.ts` without touching the database. |
 | Apply pending migrations | `pnpm migration:run` | Runs every migration not yet recorded in the `migrations` table. |
 | Revert the last migration | `pnpm migration:revert -- --confirm` | Runs `down()` on the most recent applied migration. Refused in production and without confirmation. |
 | Seed development users | `pnpm seed:users` | Creates or updates the two development accounts. |
