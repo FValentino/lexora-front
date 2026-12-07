@@ -12,7 +12,7 @@ Antes cada módulo decidía permisos a su manera. Ahora hay una única recepció
 
 | Antes | Ahora |
 |---|---|
-| Cada endpoint comparaba roles y dueños por su cuenta. | Todos usan `src/services/authorization.service.ts`. |
+| Cada endpoint comparaba roles y dueños por su cuenta. | Todos usan `src/shared/authorization/authorization.service.ts`. |
 | Un recurso privado ajeno podía responder `403`. | Responde `404` y no revela que existe. |
 | El rol de admin se leía del token. | Se relee de la base en cada request; un usuario desactivado pierde acceso al instante. |
 
@@ -32,7 +32,7 @@ La escritura de una fuente tiene dos pasos. Una fuente privada ajena responde `4
 
 ## Estado de los casos
 
-La ruta `GET /api/v1/cases/:caseId` ya está montada en `src/routes/cases.routes.ts` y usa `verifyCaseMembership`. Un miembro recibe `200`; alguien sin membresía, incluido un administrador, recibe `404 CASE_NOT_FOUND` antes de que se lean los datos del caso. El listado, la creación, la edición, el archivado y la gestión de miembros quedan para ML-09.
+La ruta `GET /api/v1/cases/:caseId` ya está montada en `src/features/cases/routes/cases.routes.ts` y usa `verifyCaseMembership`. Un miembro recibe `200`; alguien sin membresía, incluido un administrador, recibe `404 CASE_NOT_FOUND` antes de que se lean los datos del caso. El listado, la creación, la edición, el archivado y la gestión de miembros quedan para ML-09.
 
 ## 404 o 403
 
