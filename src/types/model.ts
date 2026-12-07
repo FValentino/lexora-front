@@ -6,6 +6,13 @@ export type ModelStatus =
   | "revisado"
   | "requiere_actualizacion";
 
+export const MODEL_STATUS_LABELS: Record<ModelStatus, string> = {
+  borrador: "Borrador",
+  pendiente_revision: "Pendiente de revisión",
+  revisado: "Revisado",
+  requiere_actualizacion: "Requiere actualización",
+};
+
 export type Model = {
   id: string;
   title: string;
@@ -21,6 +28,8 @@ export type Model = {
   categoryId: string | null;
   jurisdictionId: string | null;
   status: ModelStatus;
+  reviewedAt: string | null;
+  reviewedBy: string | null;
   createdAt: string;
   updatedAt: string;
 };

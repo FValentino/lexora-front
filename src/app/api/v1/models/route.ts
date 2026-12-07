@@ -3,6 +3,30 @@ import { models } from "@/mocks/models";
 import type { Model, ModelInput } from "@/types/model";
 import { referencesExist } from "@/mocks/catalogs";
 
+export async function GET(request: Request) {
+  const params = new URL(request.url).searchParams;
+  const q = params.get("q")?.trim().toLowerCase() ?? "";
+  const categoryId = params.get("categoryId");
+  const jurisdictionId = params.get("jurisdictionId");
+  const reviewStatus = params.get("reviewStatus");
+  const page = Math.max(Number(params.get("page")) || 1, 1);
+  const limit = Math.max(Number(params.get("limit")) || 10, 1);
+
+  const filtered = models.filter((model) => {
+    if (q && !`${model.title} ${model.summary}`.toLowerCase().includes(q)) return false;
+    if (categoryId && model.categoryId !== categoryId) return false;
+    if (jurisdictionId && model.jurisdictionId !== jurisdictionId) return false;
+    if (reviewStatus && model.status !== reviewStatus) return false;
+    return true;
+  });
+
+  const total = filtered.length;
+  const start = (page - 1) * limit;
+  const items = filtered.slice(start, start + limit);
+
+  return NextResponse.json({ items, total, page, limit, totalPages: Math.ceil(total / limit) });
+}
+
 export async function POST(request: Request) {
   const body: ModelInput = await request.json();
 
@@ -44,6 +68,8 @@ export async function POST(request: Request) {
     categoryId: body.categoryId ?? null,
     jurisdictionId: body.jurisdictionId ?? null,
     status: "borrador",
+    reviewedAt: null,
+    reviewedBy: null,
     createdAt: now,
     updatedAt: now,
   };
