@@ -5,8 +5,9 @@ import ModelCard from "@/components/ModelCard";
 import ModelSearch from "@/components/ModelSearch";
 import LibraryFilters, { EMPTY_FILTERS, type LibraryFilterValues } from "@/components/LibraryFilters";
 import Pagination from "@/components/Pagination";
+import Button from "@/components/ui/Button";
 import EmptyState from "@/components/ui/EmptyState";
-import { BookIcon } from "@/components/icons";
+import { AlertIcon, BookIcon } from "@/components/icons";
 import { categoryPath, useCatalogs } from "@/hooks/useCatalogs";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useModels } from "@/hooks/useModels";
@@ -20,7 +21,7 @@ export default function ModelList() {
   const [pageState, setPageState] = useState({ criteriaKey, page: 1 });
   const page = pageState.criteriaKey === criteriaKey ? pageState.page : 1;
 
-  const { data, status } = useModels({ q: debouncedQuery, ...filters, page });
+  const { data, status, retry } = useModels({ q: debouncedQuery, ...filters, page });
   const { catalogs } = useCatalogs();
 
   const hasCriteria = debouncedQuery !== "" || Object.values(filters).some(Boolean);
@@ -28,6 +29,11 @@ export default function ModelList() {
   function handlePageChange(nextPage: number) {
     setPageState({ criteriaKey, page: nextPage });
     window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function clearCriteria() {
+    setQuery("");
+    setFilters(EMPTY_FILTERS);
   }
 
   function categoryName(categoryId: string | null) {
@@ -48,9 +54,11 @@ export default function ModelList() {
     if (status === "error" || !data) {
       return (
         <EmptyState
-          title="No se pudo cargar la biblioteca"
-          description="Revisá tu conexión e intentá de nuevo."
-          icon={<BookIcon />}
+          tone="error"
+          title="No se pudo conectar con la biblioteca"
+          description="Hubo un problema al consultar los modelos. Revisá tu conexión e intentá de nuevo."
+          icon={<AlertIcon className="size-7" />}
+          action={<Button onClick={retry}>Reintentar</Button>}
         />
       );
     }
@@ -58,9 +66,18 @@ export default function ModelList() {
     if (data.items.length === 0) {
       return hasCriteria ? (
         <EmptyState
-          title="No encontramos modelos"
+          title="No se encontraron resultados"
           description="Probá con otra búsqueda o quitá algunos filtros."
           icon={<BookIcon />}
+          action={
+            <button
+              type="button"
+              onClick={clearCriteria}
+              className="text-sm font-medium text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-mid"
+            >
+              Limpiar búsqueda y filtros
+            </button>
+          }
         />
       ) : (
         <EmptyState

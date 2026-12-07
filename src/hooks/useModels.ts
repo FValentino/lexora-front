@@ -15,6 +15,7 @@ export type ModelFilters = {
 export function useModels(filters: ModelFilters) {
   const [data, setData] = useState<PaginatedResponse<Model> | null>(null);
   const [status, setStatus] = useState<ModelsStatus>("loading");
+  const [attempt, setAttempt] = useState(0);
 
   const params = new URLSearchParams();
 
@@ -54,7 +55,12 @@ export function useModels(filters: ModelFilters) {
     return () => {
       ignore = true;
     };
-  }, [queryString]);
+  }, [queryString, attempt]);
 
-  return { data, status };
+  function retry() {
+    setStatus("loading");
+    setAttempt((current) => current + 1);
+  }
+
+  return { data, status, retry };
 }
