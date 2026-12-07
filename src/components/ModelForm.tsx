@@ -13,6 +13,7 @@ import type { Model, ModelInput, ModelVisibility } from "@/types/model";
 import SourcesField from "@/components/SourcesField";
 import { syncModelSources } from "@/lib/syncModelSources";
 import type { Source } from "@/types/source";
+import MarkdownEditor from "@/components/MarkdownEditor";
 
 type ModelFormProps = {
   model?: Model;
@@ -145,7 +146,7 @@ export default function ModelForm({ model, initialSources = [] }: ModelFormProps
       <Input label="Slug" name="slug" placeholder="carta-documento-haberes" required defaultValue={model?.slug} error={fieldErrors.slug} />
       <Textarea label="Resumen" name="summary" rows={2} required defaultValue={model?.summary} error={fieldErrors.summary} />
       <Textarea label="Propósito" name="purpose" rows={2} required defaultValue={model?.purpose} error={fieldErrors.purpose} />
-      <Textarea label="Contenido (Markdown)" name="contentMd" rows={12} required defaultValue={model?.contentMd} error={fieldErrors.contentMd} />
+      <MarkdownEditor label="Contenido" name="contentMd" required defaultValue={model?.contentMd} error={fieldErrors.contentMd} />
       <Textarea label="Cuándo usarlo" name="whenToUse" rows={2} defaultValue={model?.whenToUse ?? undefined} />
       <Textarea label="Limitaciones" name="limitations" rows={2} defaultValue={model?.limitations ?? undefined} />
       <Textarea label="Requisitos" name="requirements" rows={2} defaultValue={model?.requirements ?? undefined} />
