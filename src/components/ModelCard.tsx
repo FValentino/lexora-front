@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { Model } from "@/types/model";
+import ModelStatusBadge from "@/components/ModelStatusBadge";
 
 type ModelCardProps = {
   model: Model;
@@ -10,10 +11,13 @@ type ModelCardProps = {
 const dateFormatter = new Intl.DateTimeFormat("es-AR", { dateStyle: "medium" });
 
 export default function ModelCard({ model, categoryName, jurisdictionName }: ModelCardProps) {
+  const isUnreviewed = model.status !== "revisado";
+
   return (
     <article className="relative flex h-full flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-primary-mid hover:shadow-md focus-within:ring-2 focus-within:ring-primary-mid">
-      {(categoryName || jurisdictionName) && (
-        <div className="flex flex-wrap gap-2 text-xs font-medium">
+      {(isUnreviewed || categoryName || jurisdictionName) && (
+        <div className="flex flex-wrap items-center gap-2 text-xs font-medium">
+          {isUnreviewed && <ModelStatusBadge status={model.status} />}
           {categoryName && (
             <span className="rounded-full bg-primary-light px-2.5 py-1 text-primary">{categoryName}</span>
           )}
