@@ -1,0 +1,86 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useParams } from "next/navigation";
+import ModelForm from "@/components/ModelForm";
+import EmptyState from "@/components/ui/EmptyState";
+import { BookIcon } from "@/components/icons";
+import type { Model } from "@/types/model";
+import CopyButton from "@/components/CopyButton";
+import type { Source } from "@/types/source";
+
+type LoadStatus = "loading" | "ready" | "not-found" | "error";
+
+export default function EditModelPage() {
+  const { modelId } = useParams<{ modelId: string }>();
+  const [model, setModel] = useState<Model | null>(null);
+  const [sources, setSources] = useState<Source[]>([]);
+  const [status, setStatus] = useState<LoadStatus>("loading");
+
+  useEffect(() => {
+    async function loadModel() {
+      try {
+        const [modelResponse, sourcesResponse] = await Promise.all([
+          fetch(`/api/v1/models/${modelId}`, { credentials: "include" }),
+          fetch(`/api/v1/models/${modelId}/sources`, { credentials: "include" }),
+        ]);
+
+        if (modelResponse.status === 404) {
+          setStatus("not-found");
+          return;
+        }
+
+        if (!modelResponse.ok || !sourcesResponse.ok) {
+          setStatus("error");
+          return;
+        }
+
+        const sourcesBody: { items: Source[] } = await sourcesResponse.json();
+
+        setModel(await modelResponse.json());
+        setSources(sourcesBody.items);
+        setStatus("ready");
+      } catch {
+        setStatus("error");
+      }
+    }
+
+    loadModel();
+  }, [modelId]);
+
+  if (status === "loading") {
+    return <p role="status">Cargando...</p>;
+  }
+
+  if (status === "not-found") {
+    return (
+      <EmptyState
+        title="No encontramos este modelo"
+        description="Puede que se haya eliminado o que el enlace esté mal."
+        icon={<BookIcon />}
+      />
+    );
+  }
+
+  if (status === "error" || !model) {
+    return (
+      <EmptyState
+        title="No se pudo cargar el modelo"
+        description="Revisá tu conexión e intentá de nuevo."
+        icon={<BookIcon />}
+      />
+    );
+  }
+
+  return (
+    <>
+      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <h1 className="text-2xl md:text-3xl font-bold">Editar modelo</h1>
+        <CopyButton text={model.contentMd} />
+      </div>
+      <div className="rounded-3xl bg-white p-6 shadow-xl shadow-slate-900/5 md:p-10">
+        <ModelForm model={model} initialSources={sources} />
+      </div>
+    </>
+  );
+}
