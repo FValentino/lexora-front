@@ -9,6 +9,7 @@ export type ModelFilters = {
   categoryId?: string;
   jurisdictionId?: string;
   reviewStatus?: string;
+  page?: number;
 };
 
 export function useModels(filters: ModelFilters) {

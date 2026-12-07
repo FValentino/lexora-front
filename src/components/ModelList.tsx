@@ -4,6 +4,7 @@ import { useState } from "react";
 import ModelCard from "@/components/ModelCard";
 import ModelSearch from "@/components/ModelSearch";
 import LibraryFilters, { EMPTY_FILTERS, type LibraryFilterValues } from "@/components/LibraryFilters";
+import Pagination from "@/components/Pagination";
 import EmptyState from "@/components/ui/EmptyState";
 import { BookIcon } from "@/components/icons";
 import { categoryPath, useCatalogs } from "@/hooks/useCatalogs";
@@ -14,10 +15,20 @@ export default function ModelList() {
   const [query, setQuery] = useState("");
   const [filters, setFilters] = useState<LibraryFilterValues>(EMPTY_FILTERS);
   const debouncedQuery = useDebouncedValue(query.trim(), 400);
-  const { data, status } = useModels({ q: debouncedQuery, ...filters });
+
+  const criteriaKey = JSON.stringify({ q: debouncedQuery, ...filters });
+  const [pageState, setPageState] = useState({ criteriaKey, page: 1 });
+  const page = pageState.criteriaKey === criteriaKey ? pageState.page : 1;
+
+  const { data, status } = useModels({ q: debouncedQuery, ...filters, page });
   const { catalogs } = useCatalogs();
 
   const hasCriteria = debouncedQuery !== "" || Object.values(filters).some(Boolean);
+
+  function handlePageChange(nextPage: number) {
+    setPageState({ criteriaKey, page: nextPage });
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
 
   function categoryName(categoryId: string | null) {
     if (!catalogs) return null;
@@ -76,6 +87,13 @@ export default function ModelList() {
             </li>
           ))}
         </ul>
+        <Pagination
+          page={data.page}
+          totalPages={data.totalPages}
+          total={data.total}
+          limit={data.limit}
+          onPageChange={handlePageChange}
+        />
       </>
     );
   }
