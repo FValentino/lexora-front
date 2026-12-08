@@ -1,6 +1,5 @@
 import Link from "next/link";
-import EmptyState from "@/components/ui/EmptyState";
-import { BookIcon } from "@/components/icons";
+import ModelList from "@/components/ModelList";
 
 export default function LibraryPage() {
   return (
@@ -15,11 +14,7 @@ export default function LibraryPage() {
           Nuevo modelo
         </Link>
       </div>
-      <EmptyState
-        title="La biblioteca está vacía"
-        description="Cuando se carguen recursos, van a aparecer acá"
-        icon={<BookIcon />}
-      />
+      <ModelList />
     </>
   );
 }

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { Category, Jurisdiction, ListResponse } from "@/types/catalog";
 
-type Catalogs = {
+export type Catalogs = {
   categories: Category[];
   jurisdictions: Jurisdiction[];
 };
