@@ -13,7 +13,7 @@ import {
     isAdmin,
     readOutcome,
     writeOutcome,
-} from "./authorization.service.js";
+} from "./authorization.service";
 
 const admin = { userId: "admin-id", isPlatformAdmin: true };
 const owner = { userId: "owner-id", isPlatformAdmin: false };

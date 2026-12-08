@@ -1,0 +1,365 @@
+openapi: 3.1.0
+info:
+  title: Lexora API
+  version: 1.0.0
+  license:
+    name: Uso interno
+  description: |
+    API de Lexora, plataforma de asistencia jurídica para un estudio jurídico.
+
+    ## Autenticación
+    Todas las rutas requieren una sesión activa, excepto `POST /api/v1/auth/login`.
+    La sesión se establece con una cookie `lexora_session` de tipo `httpOnly`.
+    El cliente no debe gestionar tokens manualmente; el navegador envía la cookie.
+
+    ## Convenciones
+    - Todas las rutas llevan el prefijo `/api/v1`.
+    - Los recursos se nombran en plural y en inglés.
+    - El cuerpo de las peticiones y respuestas usa `camelCase`.
+    - Las fechas se expresan en formato ISO 8601 (`2026-10-22T14:30:00Z`).
+    - Los identificadores son UUID v4.
+
+    ## Códigos de respuesta
+    | Código | Significado |
+    | --- | --- |
+    | 200 | Operación exitosa |
+    | 201 | Recurso creado |
+    | 204 | Operación exitosa sin contenido |
+    | 400 | Petición inválida (datos mal formados) |
+    | 401 | No autenticado (sin sesión o sesión vencida) |
+    | 403 | Autenticado pero sin permiso sobre la operación |
+    | 404 | Recurso inexistente **o sin permiso de lectura** |
+    | 409 | Conflicto (recurso duplicado) |
+    | 422 | Datos válidos en formato pero inválidos en reglas de negocio |
+    | 429 | Límite de uso excedido |
+    | 500 | Error interno |
+
+    ## Semántica de 404
+    Cuando un usuario no tiene permiso de lectura sobre un recurso, la API responde
+    **404**, no 403. Esto evita revelar la existencia de recursos ajenos.
+    Ver `05_ Lexora - DECISIONES.md`, ADR-004, y `04_ Lexora - MODELO DE DATOS.md` §4.2.
+
+    ## Formato de error
+    Todas las respuestas de error comparten la misma estructura:
+    ```json
+    {
+      "error": {
+        "code": "VALIDATION_ERROR",
+        "message": "Description of the problem",
+        "details": [
+          { "field": "email", "message": "Must be a valid email" }
+        ]
+      }
+    }
+    ```
+    El campo `details` es opcional y solo aparece en errores de validación.
+
+servers:
+  - url: http://localhost:4000
+    description: Desarrollo local (API)
+  - url: https://api.lexora.example.com
+    description: Producción
+
+tags:
+  - name: Auth
+    description: Autenticación y sesión
+  - name: Users
+    description: Gestión de usuarios
+  - name: Jurisdictions
+    description: Jurisdicciones
+  - name: Categories
+    description: Categorías jerárquicas (rama, trámite, tipo)
+  - name: Models
+    description: Modelos de escritos
+  - name: Sources
+    description: Fuentes jurídicas
+  - name: Export
+    description: Descarga y copia de modelos
+  - name: Cases
+    description: Casos y su membresía
+  - name: Documents
+    description: Documentos de un caso
+  - name: AI
+    description: Asistente de inteligencia artificial
+  - name: Admin
+    description: Consultas administrativas
+
+paths:
+  /api/v1/auth/login:
+    $ref: './auth.yaml#/login'
+  /api/v1/auth/logout:
+    $ref: './auth.yaml#/logout'
+  /api/v1/auth/me:
+    $ref: './auth.yaml#/me'
+  /api/v1/auth/password:
+    $ref: './auth.yaml#/password'
+
+  /api/v1/users:
+    $ref: './users.yaml#/collection'
+  /api/v1/users/{userId}:
+    $ref: './users.yaml#/item'
+  /api/v1/users/{userId}/status:
+    $ref: './users.yaml#/status'
+
+  /api/v1/jurisdictions:
+    $ref: './jurisdictions.yaml#/collection'
+
+  /api/v1/categories:
+    $ref: './categories.yaml#/collection'
+  /api/v1/categories/{categoryId}:
+    $ref: './categories.yaml#/item'
+
+  /api/v1/models:
+    $ref: './models.yaml#/collection'
+  /api/v1/models/{modelId}:
+    $ref: './models.yaml#/item'
+  /api/v1/models/{modelId}/visibility:
+    $ref: './models.yaml#/visibility'
+  /api/v1/models/{modelId}/review:
+    $ref: './models.yaml#/review'
+  /api/v1/models/{modelId}/sources:
+    $ref: './models.yaml#/sources'
+  /api/v1/models/{modelId}/docx:
+    $ref: './export.yaml#/docx'
+
+  /api/v1/sources:
+    $ref: './sources.yaml#/collection'
+  /api/v1/sources/{sourceId}:
+    $ref: './sources.yaml#/item'
+
+  /api/v1/cases:
+    $ref: './cases.yaml#/collection'
+  /api/v1/cases/{caseId}:
+    $ref: './cases.yaml#/item'
+  /api/v1/cases/{caseId}/members:
+    $ref: './cases.yaml#/members'
+  /api/v1/cases/{caseId}/members/{userId}:
+    $ref: './cases.yaml#/member'
+
+  /api/v1/cases/{caseId}/documents:
+    $ref: './documents.yaml#/collection'
+  /api/v1/documents/{documentId}:
+    $ref: './documents.yaml#/item'
+  /api/v1/documents/presign-upload:
+    $ref: './documents.yaml#/presignUpload'
+  /api/v1/documents/{documentId}/download-url:
+    $ref: './documents.yaml#/downloadUrl'
+
+  /api/v1/ai/explain:
+    $ref: './ai.yaml#/explain'
+  /api/v1/ai/adapt:
+    $ref: './ai.yaml#/adapt'
+  /api/v1/ai/ask:
+    $ref: './ai.yaml#/ask'
+
+  /api/v1/admin/search-logs:
+    $ref: './admin.yaml#/searchLogs'
+
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: lexora_session
+
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          $ref: '#/components/schemas/ErrorBody'
+    ErrorBody:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          description: Código estable para manejo programático
+          examples: [VALIDATION_ERROR, NOT_FOUND, FORBIDDEN, UNAUTHENTICATED]
+        message:
+          type: string
+          description: Descripción legible del problema
+        details:
+          type: array
+          description: Detalles de validación (opcional)
+          items:
+            $ref: '#/components/schemas/ValidationDetail'
+    ValidationDetail:
+      type: object
+      required: [field, message]
+      properties:
+        field:
+          type: string
+        message:
+          type: string
+
+    Pagination:
+      type: object
+      required: [page, limit, total, totalPages]
+      properties:
+        page:
+          type: integer
+          minimum: 1
+        limit:
+          type: integer
+          minimum: 1
+        total:
+          type: integer
+          description: Cantidad total de elementos que cumplen el filtro
+        totalPages:
+          type: integer
+
+    Visibility:
+      type: string
+      enum: [institution, private]
+      description: |
+        `institution`: visible para todos los usuarios autenticados.
+        `private`: visible solo para su creador.
+
+    ReviewStatus:
+      type: string
+      enum: [borrador, pendiente_revision, revisado, requiere_actualizacion]
+
+    SourceType:
+      type: string
+      enum: [legislacion, jurisprudencia, doctrina, link, bibliografia]
+
+    CaseStatus:
+      type: string
+      enum: [abierto, archivado]
+
+    CaseMemberRole:
+      type: string
+      enum: [owner, collaborator]
+
+    DocumentStatus:
+      type: string
+      enum: [pendiente, disponible, eliminado]
+
+  parameters:
+    PageParam:
+      name: page
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    LimitParam:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    ModelIdParam:
+      name: modelId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    SourceIdParam:
+      name: sourceId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    CaseIdParam:
+      name: caseId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    DocumentIdParam:
+      name: documentId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    UserIdParam:
+      name: userId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    CategoryIdParam:
+      name: categoryId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+  responses:
+    Unauthenticated:
+      description: No hay sesión válida
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: UNAUTHENTICATED
+              message: Authentication required
+    Forbidden:
+      description: El usuario no tiene permiso para la operación
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: FORBIDDEN
+              message: You do not have permission to perform this action
+    NotFound:
+      description: El recurso no existe o el usuario no tiene permiso de lectura
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: NOT_FOUND
+              message: Resource not found
+    ValidationError:
+      description: Datos inválidos
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: VALIDATION_ERROR
+              message: Invalid request data
+              details:
+                - field: title
+                  message: Title is required
+    Conflict:
+      description: El recurso ya existe
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: CONFLICT
+              message: Resource already exists
+    RateLimited:
+      description: Límite de uso excedido
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: RATE_LIMITED
+              message: Too many requests, please try again later
+
+security:
+  - sessionCookie: []

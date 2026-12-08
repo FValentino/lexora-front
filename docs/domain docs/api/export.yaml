@@ -1,0 +1,45 @@
+docx:
+  get:
+    tags: [Export]
+    summary: Descargar un modelo en formato DOCX
+    description: |
+      Genera y devuelve el modelo convertido a DOCX, listo para editar.
+      El encabezado incluye el título y la procedencia; el pie incluye un aviso
+      y el estado de revisión. Ver RF-15 y ADR-007.
+
+      El archivo se genera en el momento y no se almacena.
+    operationId: downloadModelDocx
+    parameters:
+      - $ref: './openapi.yaml#/components/parameters/ModelIdParam'
+    responses:
+      '200':
+        description: Documento DOCX
+        headers:
+          Content-Disposition:
+            description: Nombre del archivo generado
+            schema:
+              type: string
+              examples: ['attachment; filename="divorcio-mutuo-acuerdo.docx"']
+          Content-Type:
+            schema:
+              type: string
+              examples: ['application/vnd.openxmlformats-officedocument.wordprocessingml.document']
+        content:
+          application/vnd.openxmlformats-officedocument.wordprocessingml.document:
+            schema:
+              type: string
+              format: binary
+      '401':
+        $ref: './openapi.yaml#/components/responses/Unauthenticated'
+      '404':
+        $ref: './openapi.yaml#/components/responses/NotFound'
+      '500':
+        description: Error en la generación del documento
+        content:
+          application/json:
+            schema:
+              $ref: './openapi.yaml#/components/schemas/Error'
+            example:
+              error:
+                code: EXPORT_FAILED
+                message: Failed to generate the document

@@ -1,11 +1,11 @@
 import { Router } from "express";
 import { Router as ExpressRouter} from "express";
 
-import { authenticate } from "../../../shared/middlewares/authenticate.js";
-import { authorize } from "../../../shared/middlewares/authorize.js";
-import { validate } from "../../../shared/middlewares/validate.js";
-import { createUserSchema, updateUserStatusSchema } from "../schemas/users.schema.js";
-import { listUsers, registerUser, enableUser, disableUser, updateUserStatusController } from "../controllers/users.controller.js";
+import { authenticate } from "../../../shared/middlewares/authenticate";
+import { authorize } from "../../../shared/middlewares/authorize";
+import { validate } from "../../../shared/middlewares/validate";
+import { createUserSchema, updateUserStatusSchema } from "../schemas/users.schema";
+import { listUsers, registerUser, enableUser, disableUser, updateUserStatusController } from "../controllers/users.controller";
 
 const router: ExpressRouter = Router();
 

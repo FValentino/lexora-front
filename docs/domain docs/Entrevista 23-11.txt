@@ -1,0 +1,27 @@
+Entrevista 23-11: Inicial para destrabar 
+
+1_ jurisprudencia: corrientes
+
+2_ Rama para la que se esta trabajando.
+	Derecho de familia, sucesiones y laboral.
+	
+3_ Documentos que se usa:
+	Ficha de cliente: datos personales.
+	Ficha de hechos: situacion actual del cliente. 
+	Ficha de bienes 
+	Demanda 
+	Contestacion de demanda
+	Recursos
+	Sentencia	
+
+4_ Fuentes:
+	Recopilacion de fuentes.
+	Medio que descartamos libros pq son complicados de conseguir.
+
+5_ Solicitar informes:
+	Redirigir a paginas de interes.
+	Listar paginas de interes.
+
+6_ Posible funcion extra, que se tomen las notas desde la app y no haga falta subir un pdf.
+
+7_ Documentacion personal: Agregar espacio para subir documentacion personal, no es urgente pero puede ser util.

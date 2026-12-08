@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createSourceSchema, updateSourceSchema } from "./sources.schema.js";
+import { createSourceSchema, updateSourceSchema } from "./sources.schema";
 
 test("source creation validates type, title, and optional URL", () => {
     const source = {

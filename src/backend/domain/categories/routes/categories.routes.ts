@@ -2,16 +2,16 @@
 import { Router } from "express";
 import type { Router as ExpressRouter } from "express";
 
-import { authenticate } from "../../../shared/middlewares/authenticate.js";
-import { authorize } from "../../../shared/middlewares/authorize.js";
-import { validate } from "../../../shared/middlewares/validate.js";
-import { createCategorySchema, updateCategorySchema } from "../schemas/categories.schema.js";
+import { authenticate } from "../../../shared/middlewares/authenticate";
+import { authorize } from "../../../shared/middlewares/authorize";
+import { validate } from "../../../shared/middlewares/validate";
+import { createCategorySchema, updateCategorySchema } from "../schemas/categories.schema";
 
 import {
     getCategoriesController,
     createCategoryController,
     updateCategoryController
-} from "../controllers/categories.controller.js";
+} from "../controllers/categories.controller";
 
 const router: ExpressRouter = Router();
 

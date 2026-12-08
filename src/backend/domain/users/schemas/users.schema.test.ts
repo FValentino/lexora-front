@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { updateUserStatusSchema } from "./users.schema.js";
+import { updateUserStatusSchema } from "./users.schema";
 
 test("user status updates require an explicit boolean", () => {
     assert.deepEqual(updateUserStatusSchema.parse({ is_active: true }), { is_active: true });

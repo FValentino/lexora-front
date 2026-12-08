@@ -1,5 +1,5 @@
 import { Pool } from "pg";
-import { buildPostgresOptions } from "./postgres.js";
+import { buildPostgresOptions } from "./postgres";
 
 const options = buildPostgresOptions();
 

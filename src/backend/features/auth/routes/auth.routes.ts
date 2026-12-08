@@ -1,9 +1,9 @@
 import { Router } from "express";
 import type { Router as ExpressRouter } from "express";
-import { login, getMe, logout, changePasswordController } from "../controllers/auth.controller.js";
-import { authenticate } from "../../../shared/middlewares/authenticate.js";
-import { validate } from "../../../shared/middlewares/validate.js";
-import { changePasswordSchema, loginSchema } from "../schemas/auth.schema.js";
+import { login, getMe, logout, changePasswordController } from "../controllers/auth.controller";
+import { authenticate } from "../../../shared/middlewares/authenticate";
+import { validate } from "../../../shared/middlewares/validate";
+import { changePasswordSchema, loginSchema } from "../schemas/auth.schema";
 
 const router: ExpressRouter = Router();
 

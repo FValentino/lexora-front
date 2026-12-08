@@ -1,8 +1,8 @@
 import type { NextFunction, Request, Response } from "express";
-import { env } from "../../../shared/config/env.js";
-import { changePassword, getCurrentUser, invalidateSessions, loginUser } from "../services/auth.service.js";
-import { sessionCookieClearOptions, sessionCookieOptions, verifySession } from "../services/session.service.js";
-import { sendError } from "../../../shared/utils/api-error.js";
+import { env } from "../../../shared/config/env";
+import { changePassword, getCurrentUser, invalidateSessions, loginUser } from "../services/auth.service";
+import { sessionCookieClearOptions, sessionCookieOptions, verifySession } from "../services/session.service";
+import { sendError } from "../../../shared/utils/api-error";
 
 function isProduction(): boolean {
     return env.NODE_ENV === "production";

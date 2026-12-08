@@ -1,6 +1,6 @@
-import { AppDataSource } from "../../../shared/config/data-source.js";
-import { CaseMember } from "../entities/CaseMember.js";
-import type { CaseMemberRole } from "../../../shared/authorization/authorization.service.js";
+import { AppDataSource } from "../../../shared/config/data-source";
+import { CaseMember } from "../entities/CaseMember";
+import type { CaseMemberRole } from "../../../shared/authorization/authorization.service";
 
 const caseMemberRepository = AppDataSource.getRepository(CaseMember);
 

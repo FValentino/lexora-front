@@ -1,5 +1,5 @@
-import type { Principal, Visibility } from "../../../shared/authorization/authorization.service.js";
-import { buildVisibilityClause } from "../../../shared/utils/visibility.js";
+import type { Principal, Visibility } from "../../../shared/authorization/authorization.service";
+import { buildVisibilityClause } from "../../../shared/utils/visibility";
 
 export type ReviewStatus =
     | "borrador"

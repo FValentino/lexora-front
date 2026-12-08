@@ -1,6 +1,6 @@
 import { Entity, PrimaryColumn, CreateDateColumn, ManyToOne, JoinColumn } from "typeorm";
-import { Model } from "./Model.js";
-import { Source } from "../../sources/entities/Source.js";
+import { Model } from "./Model";
+import { Source } from "../../sources/entities/Source";
 
 @Entity({ name: "model_sources", schema: "public" })
 export class ModelSource {

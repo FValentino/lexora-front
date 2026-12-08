@@ -1,7 +1,7 @@
 import type { Request, Response, NextFunction } from "express";
-import { canReadCase } from "../../../shared/authorization/authorization.service.js";
-import { getCaseMembershipRole } from "../services/case.service.js";
-import { sendError } from "../../../shared/utils/api-error.js";
+import { canReadCase } from "../../../shared/authorization/authorization.service";
+import { getCaseMembershipRole } from "../services/case.service";
+import { sendError } from "../../../shared/utils/api-error";
 
 export async function verifyCaseMembership(req: Request, res: Response, next: NextFunction) {
     try {

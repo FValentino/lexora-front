@@ -1,7 +1,7 @@
 import "reflect-metadata";
-import app from "./app.js";
-import { env } from "./shared/config/env.js";
-import { AppDataSource } from "./shared/config/data-source.js";
+import app from "./app";
+import { env } from "./shared/config/env";
+import { AppDataSource } from "./shared/config/data-source";
 
 const PORT = process.env.PORT;
 

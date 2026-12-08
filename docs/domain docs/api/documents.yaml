@@ -1,0 +1,257 @@
+collection:
+  get:
+    tags: [Documents]
+    summary: Listar los documentos de un caso
+    description: |
+      Devuelve los documentos de un caso. Requiere ser miembro del caso.
+      Si el usuario no es miembro, responde **404**. Ver RF-20.
+      Los documentos heredan la visibilidad del caso (ADR-003).
+    operationId: listDocuments
+    parameters:
+      - $ref: './openapi.yaml#/components/parameters/CaseIdParam'
+      - $ref: './openapi.yaml#/components/parameters/PageParam'
+      - $ref: './openapi.yaml#/components/parameters/LimitParam'
+    responses:
+      '200':
+        description: Lista paginada de documentos
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: './openapi.yaml#/components/schemas/Pagination'
+                - type: object
+                  required: [items]
+                  properties:
+                    items:
+                      type: array
+                      items:
+                        $ref: '#/components/schemas/Document'
+      '401':
+        $ref: './openapi.yaml#/components/responses/Unauthenticated'
+      '404':
+        $ref: './openapi.yaml#/components/responses/NotFound'
+
+presignUpload:
+  post:
+    tags: [Documents]
+    summary: Solicitar una referencia de carga
+    description: |
+      Emite una URL prefirmada para subir un archivo directamente al
+      almacenamiento (Cloudflare R2 en producción, sistema local en desarrollo),
+      evitando que el archivo pase por la API.
+
+      **La verificación de acceso ocurre antes de emitir la URL:** el usuario
+      debe ser miembro del caso. Si no lo es, responde **404** sin emitir nada.
+      Ver RF-21, RNF-05 y ADR-005.
+
+      El flujo del cliente es:
+      1. `POST /documents/presign-upload` → obtiene `uploadUrl` y `documentId`.
+      2. `PUT` del archivo a `uploadUrl`.
+      3. `PATCH /documents/{documentId}` con `status: disponible` para confirmar.
+    operationId: presignUpload
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [caseId, fileName, contentType, sizeBytes]
+            properties:
+              caseId:
+                type: string
+                format: uuid
+              fileName:
+                type: string
+                minLength: 1
+                maxLength: 255
+              contentType:
+                type: string
+                description: Tipo MIME del archivo
+                examples: [application/pdf, image/jpeg]
+              sizeBytes:
+                type: integer
+                minimum: 1
+                description: Tamaño del archivo en bytes. Se valida contra el límite permitido.
+    responses:
+      '200':
+        description: Referencia de carga emitida
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [documentId, uploadUrl, storageKey, expiresAt, headers]
+              properties:
+                documentId:
+                  type: string
+                  format: uuid
+                  description: Identificador del documento en estado `pendiente`
+                uploadUrl:
+                  type: string
+                  format: uri
+                  description: URL prefirmada para el `PUT` del archivo
+                storageKey:
+                  type: string
+                  description: Clave del objeto en el almacenamiento
+                expiresAt:
+                  type: string
+                  format: date-time
+                  description: Momento en que la referencia deja de ser válida
+                headers:
+                  type: object
+                  additionalProperties:
+                    type: string
+                  description: Cabeceras que debe incluir el `PUT`
+      '401':
+        $ref: './openapi.yaml#/components/responses/Unauthenticated'
+      '404':
+        description: El caso no existe o el usuario no es miembro
+        content:
+          application/json:
+            schema:
+              $ref: './openapi.yaml#/components/schemas/Error'
+      '422':
+        description: Tipo o tamaño de archivo no permitidos
+        content:
+          application/json:
+            schema:
+              $ref: './openapi.yaml#/components/schemas/Error'
+            example:
+              error:
+                code: FILE_NOT_ALLOWED
+                message: File type or size is not allowed
+      '429':
+        $ref: './openapi.yaml#/components/responses/RateLimited'
+
+downloadUrl:
+  get:
+    tags: [Documents]
+    summary: Obtener una referencia de descarga
+    description: |
+      Emite una URL prefirmada y temporal para descargar el documento.
+
+      **La verificación de acceso ocurre antes de emitir la URL:** el usuario
+      debe ser miembro del caso. Si no lo es, responde **404** sin emitir nada.
+      Ver RNF-05 y ADR-005.
+    operationId: getDocumentDownloadUrl
+    parameters:
+      - $ref: './openapi.yaml#/components/parameters/DocumentIdParam'
+    responses:
+      '200':
+        description: Referencia de descarga emitida
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [downloadUrl, fileName, expiresAt]
+              properties:
+                downloadUrl:
+                  type: string
+                  format: uri
+                fileName:
+                  type: string
+                expiresAt:
+                  type: string
+                  format: date-time
+      '401':
+        $ref: './openapi.yaml#/components/responses/Unauthenticated'
+      '404':
+        description: El documento no existe o el usuario no tiene acceso
+        content:
+          application/json:
+            schema:
+              $ref: './openapi.yaml#/components/schemas/Error'
+
+item:
+  get:
+    tags: [Documents]
+    summary: Obtener un documento
+    description: Devuelve los metadatos de un documento. Requiere ser miembro del caso.
+    operationId: getDocument
+    parameters:
+      - $ref: './openapi.yaml#/components/parameters/DocumentIdParam'
+    responses:
+      '200':
+        description: Metadatos del documento
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Document'
+      '401':
+        $ref: './openapi.yaml#/components/responses/Unauthenticated'
+      '404':
+        $ref: './openapi.yaml#/components/responses/NotFound'
+  patch:
+    tags: [Documents]
+    summary: Confirmar la carga de un documento
+    description: |
+      Marca un documento como `disponible` una vez que el archivo se subió
+      correctamente al almacenamiento. Requiere ser miembro del caso.
+    operationId: confirmDocument
+    parameters:
+      - $ref: './openapi.yaml#/components/parameters/DocumentIdParam'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [status]
+            properties:
+              status:
+                type: string
+                enum: [disponible]
+    responses:
+      '200':
+        description: Documento confirmado
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Document'
+      '401':
+        $ref: './openapi.yaml#/components/responses/Unauthenticated'
+      '404':
+        $ref: './openapi.yaml#/components/responses/NotFound'
+  delete:
+    tags: [Documents]
+    summary: Eliminar un documento
+    description: |
+      Elimina un documento. El propietario del caso y el colaborador que lo
+      cargó pueden eliminarlo. Requiere ser miembro del caso.
+    operationId: deleteDocument
+    parameters:
+      - $ref: './openapi.yaml#/components/parameters/DocumentIdParam'
+    responses:
+      '204':
+        description: Documento eliminado
+      '401':
+        $ref: './openapi.yaml#/components/responses/Unauthenticated'
+      '403':
+        $ref: './openapi.yaml#/components/responses/Forbidden'
+      '404':
+        $ref: './openapi.yaml#/components/responses/NotFound'
+
+components:
+  schemas:
+    Document:
+      type: object
+      required: [id, caseId, fileName, contentType, sizeBytes, status, uploadedBy, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        caseId:
+          type: string
+          format: uuid
+        fileName:
+          type: string
+        contentType:
+          type: string
+        sizeBytes:
+          type: integer
+        status:
+          $ref: './openapi.yaml#/components/schemas/DocumentStatus'
+        uploadedBy:
+          $ref: './users.yaml#/components/schemas/User'
+        createdAt:
+          type: string
+          format: date-time

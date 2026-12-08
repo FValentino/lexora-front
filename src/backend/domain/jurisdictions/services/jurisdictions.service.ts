@@ -1,6 +1,6 @@
 
-import { AppDataSource } from "../../../shared/config/data-source.js";
-import { Jurisdiction } from "../entities/Jurisdiction.js";
+import { AppDataSource } from "../../../shared/config/data-source";
+import { Jurisdiction } from "../entities/Jurisdiction";
 
 const jurisdictionRepository = AppDataSource.getRepository(Jurisdiction);
 

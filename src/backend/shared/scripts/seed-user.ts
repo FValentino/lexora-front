@@ -1,6 +1,6 @@
 import bcrypt from "bcrypt";
 import type { Pool } from "pg";
-import { env } from "../config/env.js";
+import { env } from "../config/env";
 
 interface DevUser {
     email: string;

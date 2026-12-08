@@ -1,0 +1,2544 @@
+openapi: 3.1.0
+info:
+  title: Lexora API
+  version: 1.0.0
+  license:
+    name: Uso interno
+  description: |
+    API de Lexora, plataforma de asistencia jurídica para un estudio jurídico.
+
+    ## Autenticación
+    Todas las rutas requieren una sesión activa, excepto `POST /api/v1/auth/login`.
+    La sesión se establece con una cookie `lexora_session` de tipo `httpOnly`.
+    El cliente no debe gestionar tokens manualmente; el navegador envía la cookie.
+
+    ## Convenciones
+    - Todas las rutas llevan el prefijo `/api/v1`.
+    - Los recursos se nombran en plural y en inglés.
+    - El cuerpo de las peticiones y respuestas usa `camelCase`.
+    - Las fechas se expresan en formato ISO 8601 (`2026-10-22T14:30:00Z`).
+    - Los identificadores son UUID v4.
+
+    ## Códigos de respuesta
+    | Código | Significado |
+    | --- | --- |
+    | 200 | Operación exitosa |
+    | 201 | Recurso creado |
+    | 204 | Operación exitosa sin contenido |
+    | 400 | Petición inválida (datos mal formados) |
+    | 401 | No autenticado (sin sesión o sesión vencida) |
+    | 403 | Autenticado pero sin permiso sobre la operación |
+    | 404 | Recurso inexistente **o sin permiso de lectura** |
+    | 409 | Conflicto (recurso duplicado) |
+    | 422 | Datos válidos en formato pero inválidos en reglas de negocio |
+    | 429 | Límite de uso excedido |
+    | 500 | Error interno |
+
+    ## Semántica de 404
+    Cuando un usuario no tiene permiso de lectura sobre un recurso, la API responde
+    **404**, no 403. Esto evita revelar la existencia de recursos ajenos.
+    Ver `05_ Lexora - DECISIONES.md`, ADR-004, y `04_ Lexora - MODELO DE DATOS.md` §4.2.
+
+    ## Formato de error
+    Todas las respuestas de error comparten la misma estructura:
+    ```json
+    {
+      "error": {
+        "code": "VALIDATION_ERROR",
+        "message": "Description of the problem",
+        "details": [
+          { "field": "email", "message": "Must be a valid email" }
+        ]
+      }
+    }
+    ```
+    El campo `details` es opcional y solo aparece en errores de validación.
+servers:
+  - url: http://localhost:4000
+    description: Desarrollo local (API)
+  - url: https://api.lexora.example.com
+    description: Producción
+security:
+  - sessionCookie: []
+tags:
+  - name: Auth
+    description: Autenticación y sesión
+  - name: Users
+    description: Gestión de usuarios
+  - name: Jurisdictions
+    description: Jurisdicciones
+  - name: Categories
+    description: Categorías jerárquicas (rama, trámite, tipo)
+  - name: Models
+    description: Modelos de escritos
+  - name: Sources
+    description: Fuentes jurídicas
+  - name: Export
+    description: Descarga y copia de modelos
+  - name: Cases
+    description: Casos y su membresía
+  - name: Documents
+    description: Documentos de un caso
+  - name: AI
+    description: Asistente de inteligencia artificial
+  - name: Admin
+    description: Consultas administrativas
+paths:
+  /api/v1/auth/login:
+    post:
+      tags:
+        - Auth
+      summary: Iniciar sesión
+      description: |
+        Autentica al usuario y establece la cookie de sesión `lexora_session`.
+        Ver RF-01 y CU-01.
+      operationId: login
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - email
+                - password
+              properties:
+                email:
+                  type: string
+                  format: email
+                  examples:
+                    - ana.gomez@estudio.example
+                password:
+                  type: string
+                  format: password
+                  minLength: 8
+            example:
+              email: ana.gomez@estudio.example
+              password: demo1234
+      responses:
+        '200':
+          description: Sesión iniciada
+          headers:
+            Set-Cookie:
+              description: Cookie de sesión `lexora_session`
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthUser'
+        '401':
+          description: |
+            Credenciales inválidas. El mensaje es genérico y no revela
+            si el email existe.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  code: INVALID_CREDENTIALS
+                  message: Invalid email or password
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /api/v1/auth/logout:
+    post:
+      tags:
+        - Auth
+      summary: Cerrar sesión
+      description: Invalida la sesión actual y elimina la cookie. Ver RF-01.
+      operationId: logout
+      responses:
+        '204':
+          description: Sesión cerrada
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+  /api/v1/auth/me:
+    get:
+      tags:
+        - Auth
+      summary: Obtener el usuario de la sesión
+      description: |
+        Devuelve el usuario autenticado. El frontend usa esta ruta para
+        el renderizado en el servidor y la protección de rutas.
+        Ver RF-04.
+      operationId: getCurrentUser
+      responses:
+        '200':
+          description: Usuario de la sesión
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthUser'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+  /api/v1/auth/password:
+    patch:
+      tags:
+        - Auth
+      summary: Cambiar la contraseña
+      description: |
+        Cambia la contraseña del usuario autenticado.
+        Requiere la contraseña actual. Ver RF-02.
+      operationId: changePassword
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - currentPassword
+                - newPassword
+              properties:
+                currentPassword:
+                  type: string
+                  format: password
+                newPassword:
+                  type: string
+                  format: password
+                  minLength: 8
+      responses:
+        '204':
+          description: Contraseña actualizada
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '422':
+          description: La contraseña actual es incorrecta o la nueva no cumple los requisitos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  code: INVALID_CURRENT_PASSWORD
+                  message: Current password is incorrect
+  /api/v1/users:
+    get:
+      tags:
+        - Users
+      summary: Listar usuarios
+      description: |
+        Lista los usuarios del estudio. **Solo administrador.**
+        El frontend usa esta lista para poblar el selector de colaboradores
+        de un caso. Ver RF-03 y CU-11.
+      operationId: listUsers
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/LimitParam'
+        - name: search
+          in: query
+          description: Filtra por nombre o email
+          schema:
+            type: string
+        - name: active
+          in: query
+          description: Filtra por estado de la cuenta
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: Lista paginada de usuarios
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Pagination'
+                  - type: object
+                    required:
+                      - items
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags:
+        - Users
+      summary: Crear usuario
+      description: |
+        Crea un usuario con una contraseña temporal. **Solo administrador.**
+        No hay registro público (ADR-002). Ver RF-03.
+      operationId: createUser
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserCreate'
+      responses:
+        '201':
+          description: Usuario creado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /api/v1/users/{userId}:
+    get:
+      tags:
+        - Users
+      summary: Obtener un usuario
+      description: Obtiene el detalle de un usuario. **Solo administrador.**
+      operationId: getUser
+      parameters:
+        - $ref: '#/components/parameters/UserIdParam'
+      responses:
+        '200':
+          description: Usuario
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags:
+        - Users
+      summary: Editar un usuario
+      description: Actualiza nombre o rol. **Solo administrador.**
+      operationId: updateUser
+      parameters:
+        - $ref: '#/components/parameters/UserIdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                fullName:
+                  type: string
+                  minLength: 1
+                isPlatformAdmin:
+                  type: boolean
+      responses:
+        '200':
+          description: Usuario actualizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /api/v1/users/{userId}/status:
+    patch:
+      tags:
+        - Users
+      summary: Activar o desactivar un usuario
+      description: |
+        Activa o desactiva la cuenta. Un usuario desactivado no puede iniciar
+        sesión. **Solo administrador.** Ver RF-03.
+      operationId: updateUserStatus
+      parameters:
+        - $ref: '#/components/parameters/UserIdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - active
+              properties:
+                active:
+                  type: boolean
+      responses:
+        '200':
+          description: Estado actualizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          description: Un administrador no puede desactivar su propia cuenta
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  code: CANNOT_DEACTIVATE_SELF
+                  message: You cannot deactivate your own account
+  /api/v1/jurisdictions:
+    get:
+      tags:
+        - Jurisdictions
+      summary: Listar jurisdicciones
+      description: |
+        Lista las jurisdicciones disponibles. Se usa para poblar filtros y
+        formularios. Ver RF-24.
+      operationId: listJurisdictions
+      responses:
+        '200':
+          description: Lista de jurisdicciones
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Jurisdiction'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+  /api/v1/categories:
+    get:
+      tags:
+        - Categories
+      summary: Listar categorías
+      description: |
+        Devuelve el árbol de categorías completo. Las categorías son jerárquicas
+        (rama de derecho, trámite, tipo de escrito) con una profundidad máxima
+        de 3 niveles. Ver RF-23 y CU-08.
+      operationId: listCategories
+      parameters:
+        - name: parentId
+          in: query
+          description: Filtra los hijos directos de una categoría
+          schema:
+            type: string
+            format: uuid
+        - name: tree
+          in: query
+          description: Si es `true`, devuelve el árbol anidado en lugar de una lista plana
+          schema:
+            type: boolean
+            default: false
+      responses:
+        '200':
+          description: Lista plana de categorías
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Category'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+    post:
+      tags:
+        - Categories
+      summary: Crear categoría
+      description: |
+        Crea una categoría. La profundidad máxima es de 3 niveles; intentar crear
+        un cuarto nivel devuelve 422. Ver RF-23 y RN de profundidad.
+      operationId: createCategory
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CategoryCreate'
+      responses:
+        '201':
+          description: Categoría creada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Category'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          description: |
+            Datos inválidos, o se intentó superar la profundidad máxima de 3 niveles
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  code: MAX_DEPTH_EXCEEDED
+                  message: Categories cannot exceed 3 levels of depth
+  /api/v1/categories/{categoryId}:
+    patch:
+      tags:
+        - Categories
+      summary: Editar categoría
+      description: Actualiza el nombre o el orden de una categoría.
+      operationId: updateCategory
+      parameters:
+        - $ref: '#/components/parameters/CategoryIdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                position:
+                  type: integer
+                  minimum: 0
+      responses:
+        '200':
+          description: Categoría actualizada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Category'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Ya existe una categoría hermana con el mismo nombre
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/models:
+    get:
+      tags:
+        - Models
+      summary: Listar y buscar modelos
+      description: |
+        Devuelve los modelos visibles para el usuario autenticado, con paginación,
+        filtros y búsqueda por texto.
+
+        **Visibilidad:** devuelve los modelos `institution` más los modelos `private`
+        creados por el usuario. Nunca devuelve modelos privados de otros usuarios.
+        Ver RF-05, RF-06, RF-07 y ADR-003.
+
+        **Búsqueda:** el parámetro `q` usa full-text search con configuración en
+        español. Tolera acentos y variantes. Se ordena por relevancia cuando `q`
+        está presente. Las búsquedas sin resultados se registran. Ver RF-06, RF-25.
+      operationId: listModels
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/LimitParam'
+        - name: q
+          in: query
+          description: Texto de búsqueda (full-text en español)
+          schema:
+            type: string
+          example: divorcio mutuo acuerdo
+        - name: categoryId
+          in: query
+          description: Filtra por categoría. Incluye las subcategorías descendientes.
+          schema:
+            type: string
+            format: uuid
+        - name: jurisdictionId
+          in: query
+          description: Filtra por jurisdicción
+          schema:
+            type: string
+            format: uuid
+        - name: reviewStatus
+          in: query
+          description: Filtra por estado de revisión
+          schema:
+            $ref: '#/components/schemas/ReviewStatus'
+        - name: visibility
+          in: query
+          description: |
+            Filtra por visibilidad. Un usuario solo ve sus propios `private`;
+            pedir `private` devuelve únicamente los propios.
+          schema:
+            $ref: '#/components/schemas/Visibility'
+        - name: sort
+          in: query
+          description: |
+            Orden del resultado. Con `q` presente, el valor por defecto es
+            `relevance`. Sin `q`, es `updatedAt`.
+          schema:
+            type: string
+            enum:
+              - relevance
+              - updatedAt
+              - createdAt
+              - title
+      responses:
+        '200':
+          description: Lista paginada de modelos
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Pagination'
+                  - type: object
+                    required:
+                      - items
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/ModelSummary'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    post:
+      tags:
+        - Models
+      summary: Crear modelo
+      description: |
+        Crea un modelo de escrito. El creador queda como responsable.
+        El contenido se envía en Markdown. Ver RF-09 y CU-05.
+      operationId: createModel
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ModelCreate'
+      responses:
+        '201':
+          description: Modelo creado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Model'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /api/v1/models/{modelId}:
+    get:
+      tags:
+        - Models
+      summary: Obtener un modelo
+      description: |
+        Devuelve el detalle completo del modelo, incluyendo requisitos,
+        documentación, fuentes asociadas y estado de revisión.
+
+        Si el modelo es `private` y el usuario no es su creador, responde **404**
+        (no 403), para no revelar su existencia. Ver RF-08 y ADR-004.
+      operationId: getModel
+      parameters:
+        - $ref: '#/components/parameters/ModelIdParam'
+      responses:
+        '200':
+          description: Detalle del modelo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Model'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags:
+        - Models
+      summary: Editar un modelo
+      description: |
+        Actualiza un modelo existente. Solo el creador o un administrador
+        pueden editarlo. Ver RF-10.
+      operationId: updateModel
+      parameters:
+        - $ref: '#/components/parameters/ModelIdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ModelUpdate'
+      responses:
+        '200':
+          description: Modelo actualizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Model'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    delete:
+      tags:
+        - Models
+      summary: Eliminar un modelo
+      description: |
+        Elimina un modelo. Solo el creador o un administrador.
+        La operación es lógica: el registro se conserva para trazabilidad.
+      operationId: deleteModel
+      parameters:
+        - $ref: '#/components/parameters/ModelIdParam'
+      responses:
+        '204':
+          description: Modelo eliminado
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/models/{modelId}/visibility:
+    patch:
+      tags:
+        - Models
+      summary: Cambiar la visibilidad
+      description: |
+        Cambia la visibilidad entre `institution` y `private`.
+        Solo el creador o un administrador. Ver RF-11 y ADR-003.
+      operationId: updateModelVisibility
+      parameters:
+        - $ref: '#/components/parameters/ModelIdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - visibility
+              properties:
+                visibility:
+                  $ref: '#/components/schemas/Visibility'
+      responses:
+        '200':
+          description: Visibilidad actualizada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Model'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/models/{modelId}/review:
+    patch:
+      tags:
+        - Models
+      summary: Marcar como revisado
+      description: |
+        Marca el modelo como revisado, registrando la fecha y el responsable.
+        Una operación posterior lo marca como `requiere_actualizacion`.
+        Ver RF-24 y RN-04.
+      operationId: reviewModel
+      parameters:
+        - $ref: '#/components/parameters/ModelIdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - reviewStatus
+              properties:
+                reviewStatus:
+                  $ref: '#/components/schemas/ReviewStatus'
+                note:
+                  type: string
+                  description: Nota opcional sobre la revisión
+      responses:
+        '200':
+          description: Estado de revisión actualizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Model'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/models/{modelId}/sources:
+    get:
+      tags:
+        - Models
+      summary: Listar las fuentes de un modelo
+      description: Devuelve las fuentes asociadas al modelo. Ver RF-14.
+      operationId: listModelSources
+      parameters:
+        - $ref: '#/components/parameters/ModelIdParam'
+      responses:
+        '200':
+          description: Fuentes del modelo
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Source'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      tags:
+        - Models
+      summary: Asociar una fuente al modelo
+      description: |
+        Asocia una fuente existente al modelo. La misma fuente puede estar
+        asociada a varios modelos. Ver RF-14.
+      operationId: attachModelSource
+      parameters:
+        - $ref: '#/components/parameters/ModelIdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - sourceId
+              properties:
+                sourceId:
+                  type: string
+                  format: uuid
+      responses:
+        '201':
+          description: Fuente asociada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Source'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: La fuente ya está asociada al modelo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/models/{modelId}/docx:
+    get:
+      tags:
+        - Export
+      summary: Descargar un modelo en formato DOCX
+      description: |
+        Genera y devuelve el modelo convertido a DOCX, listo para editar.
+        El encabezado incluye el título y la procedencia; el pie incluye un aviso
+        y el estado de revisión. Ver RF-15 y ADR-007.
+
+        El archivo se genera en el momento y no se almacena.
+      operationId: downloadModelDocx
+      parameters:
+        - $ref: '#/components/parameters/ModelIdParam'
+      responses:
+        '200':
+          description: Documento DOCX
+          headers:
+            Content-Disposition:
+              description: Nombre del archivo generado
+              schema:
+                type: string
+                examples:
+                  - attachment; filename="divorcio-mutuo-acuerdo.docx"
+            Content-Type:
+              schema:
+                type: string
+                examples:
+                  - application/vnd.openxmlformats-officedocument.wordprocessingml.document
+          content:
+            application/vnd.openxmlformats-officedocument.wordprocessingml.document:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          description: Error en la generación del documento
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  code: EXPORT_FAILED
+                  message: Failed to generate the document
+  /api/v1/sources:
+    get:
+      tags:
+        - Sources
+      summary: Listar fuentes
+      description: |
+        Lista las fuentes jurídicas registradas. Se usa para asociar fuentes a
+        modelos y para consultar la procedencia del contenido. Ver RF-12.
+      operationId: listSources
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/LimitParam'
+        - name: type
+          in: query
+          schema:
+            $ref: '#/components/schemas/SourceType'
+        - name: q
+          in: query
+          description: Filtra por título
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Lista paginada de fuentes
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Pagination'
+                  - type: object
+                    required:
+                      - items
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Source'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+    post:
+      tags:
+        - Sources
+      summary: Crear fuente
+      description: |
+        Registra una fuente jurídica. Si ya existe una fuente con la misma URL,
+        responde **409** con la fuente existente en `details` para que el cliente
+        pueda asociarla en lugar de duplicarla. Ver RF-13.
+      operationId: createSource
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SourceCreate'
+      responses:
+        '201':
+          description: Fuente creada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Source'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '409':
+          description: Ya existe una fuente con la misma URL
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    $ref: '#/components/schemas/ErrorBody'
+                  existing:
+                    $ref: '#/components/schemas/Source'
+              example:
+                error:
+                  code: SOURCE_EXISTS
+                  message: A source with this URL already exists
+                existing:
+                  id: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+                  title: Código Civil y Comercial de la Nación
+                  url: https://servicios.infoleg.gob.ar/infolegInternet/anexos/235000-239999/235975/norma.htm
+                  type: legislacion
+                  reference: null
+                  createdAt: '2026-10-22T14:30:00Z'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /api/v1/sources/{sourceId}:
+    get:
+      tags:
+        - Sources
+      summary: Obtener una fuente
+      operationId: getSource
+      parameters:
+        - $ref: '#/components/parameters/SourceIdParam'
+      responses:
+        '200':
+          description: Fuente
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Source'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags:
+        - Sources
+      summary: Editar una fuente
+      description: Actualiza los metadatos de una fuente.
+      operationId: updateSource
+      parameters:
+        - $ref: '#/components/parameters/SourceIdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: string
+                  minLength: 1
+                url:
+                  type: string
+                  format: uri
+                type:
+                  $ref: '#/components/schemas/SourceType'
+                reference:
+                  type: string
+                  description: Cita textual o referencia normativa
+      responses:
+        '200':
+          description: Fuente actualizada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Source'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    delete:
+      tags:
+        - Sources
+      summary: Eliminar una fuente
+      description: |
+        Elimina una fuente. Falla con **409** si la fuente está asociada a algún
+        modelo, para no dejar modelos sin procedencia.
+      operationId: deleteSource
+      parameters:
+        - $ref: '#/components/parameters/SourceIdParam'
+      responses:
+        '204':
+          description: Fuente eliminada
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: La fuente está asociada a uno o más modelos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  code: SOURCE_IN_USE
+                  message: Source is associated with one or more models
+  /api/v1/cases:
+    get:
+      tags:
+        - Cases
+      summary: Listar mis casos
+      description: |
+        Lista los casos de los que el usuario es miembro (propietario o
+        colaborador). **Nunca devuelve casos ajenos, ni siquiera al
+        administrador.** Ver RF-17 y ADR-004.
+      operationId: listCases
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/LimitParam'
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/CaseStatus'
+        - name: q
+          in: query
+          description: Filtra por título del caso
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Lista paginada de casos
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Pagination'
+                  - type: object
+                    required:
+                      - items
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/CaseSummary'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+    post:
+      tags:
+        - Cases
+      summary: Crear un caso
+      description: |
+        Crea un caso. El creador queda automáticamente como propietario
+        (`owner`). Ver RF-18 y RN-09.
+      operationId: createCase
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CaseCreate'
+      responses:
+        '201':
+          description: Caso creado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Case'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /api/v1/cases/{caseId}:
+    get:
+      tags:
+        - Cases
+      summary: Obtener un caso
+      description: |
+        Devuelve el detalle del caso. Si el usuario no es miembro, responde
+        **404** (no 403). Ver RF-17.
+      operationId: getCase
+      parameters:
+        - $ref: '#/components/parameters/CaseIdParam'
+      responses:
+        '200':
+          description: Detalle del caso
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Case'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags:
+        - Cases
+      summary: Editar un caso
+      description: |
+        Actualiza los datos del caso. Solo el propietario puede editarlo.
+      operationId: updateCase
+      parameters:
+        - $ref: '#/components/parameters/CaseIdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+                description:
+                  type: string
+                status:
+                  $ref: '#/components/schemas/CaseStatus'
+      responses:
+        '200':
+          description: Caso actualizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Case'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags:
+        - Cases
+      summary: Archivar un caso
+      description: |
+        Archiva el caso (no lo elimina físicamente). Solo el propietario.
+      operationId: archiveCase
+      parameters:
+        - $ref: '#/components/parameters/CaseIdParam'
+      responses:
+        '204':
+          description: Caso archivado
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/cases/{caseId}/members:
+    get:
+      tags:
+        - Cases
+      summary: Listar los miembros de un caso
+      description: |
+        Devuelve los miembros del caso con su rol. Accesible a cualquier miembro.
+        Ver CU-09.
+      operationId: listCaseMembers
+      parameters:
+        - $ref: '#/components/parameters/CaseIdParam'
+      responses:
+        '200':
+          description: Miembros del caso
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CaseMember'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      tags:
+        - Cases
+      summary: Agregar un colaborador
+      description: |
+        Agrega un usuario como colaborador del caso. **Solo el propietario
+        puede gestionar la membresía.** Ver RF-19, CU-09 y RN-10.
+      operationId: addCaseMember
+      parameters:
+        - $ref: '#/components/parameters/CaseIdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - userId
+              properties:
+                userId:
+                  type: string
+                  format: uuid
+      responses:
+        '201':
+          description: Colaborador agregado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CaseMember'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: El usuario ya es miembro del caso
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/cases/{caseId}/members/{userId}:
+    delete:
+      tags:
+        - Cases
+      summary: Revocar el acceso de un colaborador
+      description: |
+        Revoca el acceso. El efecto es inmediato: el colaborador deja de ver el
+        caso y sus documentos en la siguiente petición. **Solo el propietario.**
+        No se puede revocar al propietario. Ver RF-19, CU-10 y RN-11.
+      operationId: removeCaseMember
+      parameters:
+        - $ref: '#/components/parameters/CaseIdParam'
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Acceso revocado
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          description: El usuario no es el propietario, o se intenta revocar al propietario
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  code: CANNOT_REMOVE_OWNER
+                  message: The case owner cannot be removed
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/cases/{caseId}/documents:
+    get:
+      tags:
+        - Documents
+      summary: Listar los documentos de un caso
+      description: |
+        Devuelve los documentos de un caso. Requiere ser miembro del caso.
+        Si el usuario no es miembro, responde **404**. Ver RF-20.
+        Los documentos heredan la visibilidad del caso (ADR-003).
+      operationId: listDocuments
+      parameters:
+        - $ref: '#/components/parameters/CaseIdParam'
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/LimitParam'
+      responses:
+        '200':
+          description: Lista paginada de documentos
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Pagination'
+                  - type: object
+                    required:
+                      - items
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Document'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/documents/{documentId}:
+    get:
+      tags:
+        - Documents
+      summary: Obtener un documento
+      description: Devuelve los metadatos de un documento. Requiere ser miembro del caso.
+      operationId: getDocument
+      parameters:
+        - $ref: '#/components/parameters/DocumentIdParam'
+      responses:
+        '200':
+          description: Metadatos del documento
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Document'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags:
+        - Documents
+      summary: Confirmar la carga de un documento
+      description: |
+        Marca un documento como `disponible` una vez que el archivo se subió
+        correctamente al almacenamiento. Requiere ser miembro del caso.
+      operationId: confirmDocument
+      parameters:
+        - $ref: '#/components/parameters/DocumentIdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - status
+              properties:
+                status:
+                  type: string
+                  enum:
+                    - disponible
+      responses:
+        '200':
+          description: Documento confirmado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Document'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags:
+        - Documents
+      summary: Eliminar un documento
+      description: |
+        Elimina un documento. El propietario del caso y el colaborador que lo
+        cargó pueden eliminarlo. Requiere ser miembro del caso.
+      operationId: deleteDocument
+      parameters:
+        - $ref: '#/components/parameters/DocumentIdParam'
+      responses:
+        '204':
+          description: Documento eliminado
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/documents/presign-upload:
+    post:
+      tags:
+        - Documents
+      summary: Solicitar una referencia de carga
+      description: |
+        Emite una URL prefirmada para subir un archivo directamente al
+        almacenamiento (Cloudflare R2 en producción, sistema local en desarrollo),
+        evitando que el archivo pase por la API.
+
+        **La verificación de acceso ocurre antes de emitir la URL:** el usuario
+        debe ser miembro del caso. Si no lo es, responde **404** sin emitir nada.
+        Ver RF-21, RNF-05 y ADR-005.
+
+        El flujo del cliente es:
+        1. `POST /documents/presign-upload` → obtiene `uploadUrl` y `documentId`.
+        2. `PUT` del archivo a `uploadUrl`.
+        3. `PATCH /documents/{documentId}` con `status: disponible` para confirmar.
+      operationId: presignUpload
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - caseId
+                - fileName
+                - contentType
+                - sizeBytes
+              properties:
+                caseId:
+                  type: string
+                  format: uuid
+                fileName:
+                  type: string
+                  minLength: 1
+                  maxLength: 255
+                contentType:
+                  type: string
+                  description: Tipo MIME del archivo
+                  examples:
+                    - application/pdf
+                    - image/jpeg
+                sizeBytes:
+                  type: integer
+                  minimum: 1
+                  description: Tamaño del archivo en bytes. Se valida contra el límite permitido.
+      responses:
+        '200':
+          description: Referencia de carga emitida
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - documentId
+                  - uploadUrl
+                  - storageKey
+                  - expiresAt
+                  - headers
+                properties:
+                  documentId:
+                    type: string
+                    format: uuid
+                    description: Identificador del documento en estado `pendiente`
+                  uploadUrl:
+                    type: string
+                    format: uri
+                    description: URL prefirmada para el `PUT` del archivo
+                  storageKey:
+                    type: string
+                    description: Clave del objeto en el almacenamiento
+                  expiresAt:
+                    type: string
+                    format: date-time
+                    description: Momento en que la referencia deja de ser válida
+                  headers:
+                    type: object
+                    additionalProperties:
+                      type: string
+                    description: Cabeceras que debe incluir el `PUT`
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          description: El caso no existe o el usuario no es miembro
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Tipo o tamaño de archivo no permitidos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  code: FILE_NOT_ALLOWED
+                  message: File type or size is not allowed
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /api/v1/documents/{documentId}/download-url:
+    get:
+      tags:
+        - Documents
+      summary: Obtener una referencia de descarga
+      description: |
+        Emite una URL prefirmada y temporal para descargar el documento.
+
+        **La verificación de acceso ocurre antes de emitir la URL:** el usuario
+        debe ser miembro del caso. Si no lo es, responde **404** sin emitir nada.
+        Ver RNF-05 y ADR-005.
+      operationId: getDocumentDownloadUrl
+      parameters:
+        - $ref: '#/components/parameters/DocumentIdParam'
+      responses:
+        '200':
+          description: Referencia de descarga emitida
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - downloadUrl
+                  - fileName
+                  - expiresAt
+                properties:
+                  downloadUrl:
+                    type: string
+                    format: uri
+                  fileName:
+                    type: string
+                  expiresAt:
+                    type: string
+                    format: date-time
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          description: El documento no existe o el usuario no tiene acceso
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/ai/explain:
+    post:
+      tags:
+        - AI
+      summary: Explicar un modelo (Nivel 1)
+      description: |
+        Explica un modelo de escrito en lenguaje llano: para qué sirve, cuándo se
+        usa, qué requisitos exige. Las respuestas se construyen **únicamente** a
+        partir del contenido del modelo y sus fuentes asociadas.
+
+        **Contrato de citas:** toda afirmación relevante debe referenciar una
+        fuente accesible. La API valida que cada cita corresponda a una fuente
+        real del modelo antes de devolverla. Si no hay evidencia suficiente, el
+        asistente responde con una negativa explícita en lugar de inventar.
+        Ver RF-26, RF-29 a RF-31 y ADR-006.
+
+        **Privacidad:** solo se envían al proveedor de IA el contenido del modelo
+        y sus fuentes públicas. **Nunca documentos de casos.** Ver ADR-006.
+      operationId: explainModel
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - modelId
+                - question
+              properties:
+                modelId:
+                  type: string
+                  format: uuid
+                question:
+                  type: string
+                  minLength: 1
+                  maxLength: 1000
+                conversationId:
+                  type:
+                    - string
+                    - 'null'
+                  format: uuid
+                  description: Encadena la pregunta con una conversación previa
+      responses:
+        '200':
+          description: Respuesta del asistente
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiAnswer'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /api/v1/ai/adapt:
+    post:
+      tags:
+        - AI
+      summary: Adaptar un modelo a un caso (Nivel 2)
+      description: |
+        Genera un borrador del modelo adaptado a las instrucciones del usuario y
+        a la jurisdicción del modelo. Los cambios se señalan de forma visible y la
+        respuesta incluye un aviso de revisión profesional obligatorio.
+
+        El resultado es **orientativo**: el abogado debe revisarlo antes de usarlo.
+        Ver RF-27 y ADR-006.
+      operationId: adaptModel
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - modelId
+                - instructions
+              properties:
+                modelId:
+                  type: string
+                  format: uuid
+                instructions:
+                  type: string
+                  minLength: 1
+                  maxLength: 2000
+                  description: Indicaciones sobre cómo adaptar el modelo
+                  examples:
+                    - Adaptar para un divorcio con hijos menores en Corrientes
+                conversationId:
+                  type:
+                    - string
+                    - 'null'
+                  format: uuid
+      responses:
+        '200':
+          description: Borrador adaptado
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/AiAnswer'
+                  - type: object
+                    required:
+                      - draft
+                      - changes
+                    properties:
+                      draft:
+                        type: string
+                        description: Borrador del escrito adaptado, en Markdown
+                      changes:
+                        type: array
+                        description: Cambios introducidos respecto del modelo original
+                        items:
+                          type: object
+                          required:
+                            - type
+                            - description
+                          properties:
+                            type:
+                              type: string
+                              enum:
+                                - added
+                                - modified
+                                - removed
+                              description: Tipo de cambio
+                            description:
+                              type: string
+                              description: Descripción del cambio
+                      disclaimer:
+                        type: string
+                        description: Aviso de revisión profesional obligatorio
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /api/v1/ai/ask:
+    post:
+      tags:
+        - AI
+      summary: Consulta libre sobre la biblioteca (Nivel 3, opcional)
+      description: |
+        Consulta en lenguaje natural sobre el conjunto de modelos **visibles para
+        el usuario**. La recuperación respeta la visibilidad: nunca devuelve
+        contenido privado de otro usuario.
+
+        Toda respuesta cita las fuentes consultadas o declara explícitamente que
+        no hay evidencia suficiente. Ver RF-28.
+
+        Esta funcionalidad es opcional. Si no se implementa, la ruta puede no
+        existir.
+      operationId: askLibrary
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - question
+              properties:
+                question:
+                  type: string
+                  minLength: 1
+                  maxLength: 1000
+                categoryId:
+                  type:
+                    - string
+                    - 'null'
+                  format: uuid
+                  description: Restringe la búsqueda a una categoría
+                conversationId:
+                  type:
+                    - string
+                    - 'null'
+                  format: uuid
+      responses:
+        '200':
+          description: Respuesta del asistente con fuentes
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiAnswer'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /api/v1/admin/search-logs:
+    get:
+      tags:
+        - Admin
+      summary: Consultar el registro de búsquedas sin resultados
+      description: |
+        Devuelve las búsquedas que no arrojaron resultados, para orientar la cura
+        del contenido y detectar vacíos en la biblioteca. **Solo administrador.**
+        Ver RF-25 y RNF-12.
+      operationId: listSearchLogs
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/LimitParam'
+        - name: from
+          in: query
+          description: Filtra desde una fecha (inclusive)
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          description: Filtra hasta una fecha (inclusive)
+          schema:
+            type: string
+            format: date-time
+      responses:
+        '200':
+          description: Lista paginada de búsquedas sin resultados
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Pagination'
+                  - type: object
+                    required:
+                      - items
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/SearchLog'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: lexora_session
+  schemas:
+    Error:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          $ref: '#/components/schemas/ErrorBody'
+    ErrorBody:
+      type: object
+      required:
+        - code
+        - message
+      properties:
+        code:
+          type: string
+          description: Código estable para manejo programático
+          examples:
+            - VALIDATION_ERROR
+            - NOT_FOUND
+            - FORBIDDEN
+            - UNAUTHENTICATED
+        message:
+          type: string
+          description: Descripción legible del problema
+        details:
+          type: array
+          description: Detalles de validación (opcional)
+          items:
+            $ref: '#/components/schemas/ValidationDetail'
+    ValidationDetail:
+      type: object
+      required:
+        - field
+        - message
+      properties:
+        field:
+          type: string
+        message:
+          type: string
+    Pagination:
+      type: object
+      required:
+        - page
+        - limit
+        - total
+        - totalPages
+      properties:
+        page:
+          type: integer
+          minimum: 1
+        limit:
+          type: integer
+          minimum: 1
+        total:
+          type: integer
+          description: Cantidad total de elementos que cumplen el filtro
+        totalPages:
+          type: integer
+    Visibility:
+      type: string
+      enum:
+        - institution
+        - private
+      description: |
+        `institution`: visible para todos los usuarios autenticados.
+        `private`: visible solo para su creador.
+    ReviewStatus:
+      type: string
+      enum:
+        - borrador
+        - pendiente_revision
+        - revisado
+        - requiere_actualizacion
+    SourceType:
+      type: string
+      enum:
+        - legislacion
+        - jurisprudencia
+        - doctrina
+        - link
+        - bibliografia
+    CaseStatus:
+      type: string
+      enum:
+        - abierto
+        - archivado
+    CaseMemberRole:
+      type: string
+      enum:
+        - owner
+        - collaborator
+    DocumentStatus:
+      type: string
+      enum:
+        - pendiente
+        - disponible
+        - eliminado
+    AuthUser:
+      type: object
+      required:
+        - id
+        - email
+        - fullName
+        - isPlatformAdmin
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        fullName:
+          type: string
+        isPlatformAdmin:
+          type: boolean
+          description: |
+            El administrador gestiona usuarios y cura el catálogo.
+            No accede a casos de los que no es miembro (ADR-004).
+    User:
+      type: object
+      required:
+        - id
+        - email
+        - fullName
+        - isPlatformAdmin
+        - active
+        - createdAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        fullName:
+          type: string
+        isPlatformAdmin:
+          type: boolean
+        active:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+    UserCreate:
+      type: object
+      required:
+        - email
+        - fullName
+        - password
+      properties:
+        email:
+          type: string
+          format: email
+        fullName:
+          type: string
+          minLength: 1
+        password:
+          type: string
+          format: password
+          minLength: 8
+        isPlatformAdmin:
+          type: boolean
+          default: false
+    Jurisdiction:
+      type: object
+      required:
+        - id
+        - name
+        - code
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          examples:
+            - Corrientes
+        code:
+          type: string
+          description: Código estable del sistema
+          examples:
+            - AR-W
+    Category:
+      type: object
+      required:
+        - id
+        - name
+        - slug
+        - level
+        - position
+        - createdAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          examples:
+            - Familia
+        slug:
+          type: string
+          examples:
+            - familia
+        parentId:
+          type:
+            - string
+            - 'null'
+          format: uuid
+          description: Categoría padre. `null` para las categorías raíz.
+        level:
+          type: integer
+          minimum: 1
+          maximum: 3
+          description: Nivel de profundidad (1 = raíz)
+        position:
+          type: integer
+          description: Orden entre categorías hermanas
+        createdAt:
+          type: string
+          format: date-time
+    CategoryCreate:
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          type: string
+          minLength: 1
+          examples:
+            - Divorcio
+        parentId:
+          type:
+            - string
+            - 'null'
+          format: uuid
+          description: Categoría padre. Omitir o `null` para crear una raíz.
+        position:
+          type: integer
+          minimum: 0
+          default: 0
+    ModelSummary:
+      type: object
+      description: Representación compacta para listados
+      required:
+        - id
+        - title
+        - visibility
+        - reviewStatus
+        - category
+        - jurisdiction
+        - updatedAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        description:
+          type:
+            - string
+            - 'null'
+          description: Resumen breve del modelo
+        visibility:
+          $ref: '#/components/schemas/Visibility'
+        reviewStatus:
+          $ref: '#/components/schemas/ReviewStatus'
+        lastReviewedAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        category:
+          $ref: '#/components/schemas/Category'
+        jurisdiction:
+          $ref: '#/components/schemas/Jurisdiction'
+        sourceCount:
+          type: integer
+        updatedAt:
+          type: string
+          format: date-time
+    ModelCreate:
+      type: object
+      required:
+        - title
+        - content
+        - categoryId
+        - jurisdictionId
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description:
+          type: string
+          maxLength: 500
+        content:
+          type: string
+          description: Contenido en Markdown
+          minLength: 1
+        requirements:
+          type: string
+          description: Requisitos y documentación (Markdown)
+        categoryId:
+          type: string
+          format: uuid
+        jurisdictionId:
+          type: string
+          format: uuid
+        visibility:
+          $ref: '#/components/schemas/Visibility'
+          default: institution
+        sourceIds:
+          type: array
+          description: Fuentes a asociar en la creación
+          items:
+            type: string
+            format: uuid
+    Source:
+      type: object
+      required:
+        - id
+        - title
+        - url
+        - type
+        - createdAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+          examples:
+            - Código Civil y Comercial de la Nación
+        url:
+          type: string
+          format: uri
+        type:
+          $ref: '#/components/schemas/SourceType'
+        reference:
+          type:
+            - string
+            - 'null'
+          description: Cita textual o referencia normativa concreta
+          examples:
+            - Art. 437 CCyCN
+        createdAt:
+          type: string
+          format: date-time
+    Model:
+      allOf:
+        - $ref: '#/components/schemas/ModelSummary'
+        - type: object
+          required:
+            - content
+            - requirements
+            - createdBy
+            - createdAt
+          properties:
+            content:
+              type: string
+              description: Contenido del escrito en Markdown
+            requirements:
+              type:
+                - string
+                - 'null'
+              description: Requisitos y documentación necesaria (Markdown)
+            createdBy:
+              $ref: '#/components/schemas/User'
+            lastReviewedBy:
+              oneOf:
+                - $ref: '#/components/schemas/User'
+                - type: 'null'
+            sources:
+              type: array
+              items:
+                $ref: '#/components/schemas/Source'
+            createdAt:
+              type: string
+              format: date-time
+    ModelUpdate:
+      type: object
+      description: Todos los campos son opcionales; solo se aplican los enviados
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description:
+          type: string
+          maxLength: 500
+        content:
+          type: string
+        requirements:
+          type: string
+        categoryId:
+          type: string
+          format: uuid
+        jurisdictionId:
+          type: string
+          format: uuid
+    SourceCreate:
+      type: object
+      required:
+        - title
+        - url
+        - type
+      properties:
+        title:
+          type: string
+          minLength: 1
+        url:
+          type: string
+          format: uri
+        type:
+          $ref: '#/components/schemas/SourceType'
+        reference:
+          type: string
+    CaseSummary:
+      type: object
+      required:
+        - id
+        - title
+        - status
+        - myRole
+        - memberCount
+        - documentCount
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        status:
+          $ref: '#/components/schemas/CaseStatus'
+        myRole:
+          allOf:
+            - $ref: '#/components/schemas/CaseMemberRole'
+          description: Rol del usuario que consulta dentro de este caso
+        memberCount:
+          type: integer
+        documentCount:
+          type: integer
+        updatedAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+    CaseCreate:
+      type: object
+      required:
+        - title
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description:
+          type: string
+    CaseMember:
+      type: object
+      required:
+        - userId
+        - role
+        - addedAt
+      properties:
+        userId:
+          type: string
+          format: uuid
+        user:
+          $ref: '#/components/schemas/User'
+        role:
+          $ref: '#/components/schemas/CaseMemberRole'
+        addedAt:
+          type: string
+          format: date-time
+    Case:
+      allOf:
+        - $ref: '#/components/schemas/CaseSummary'
+        - type: object
+          required:
+            - description
+            - owner
+          properties:
+            description:
+              type:
+                - string
+                - 'null'
+            owner:
+              $ref: '#/components/schemas/User'
+            members:
+              type: array
+              items:
+                $ref: '#/components/schemas/CaseMember'
+    Document:
+      type: object
+      required:
+        - id
+        - caseId
+        - fileName
+        - contentType
+        - sizeBytes
+        - status
+        - uploadedBy
+        - createdAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        caseId:
+          type: string
+          format: uuid
+        fileName:
+          type: string
+        contentType:
+          type: string
+        sizeBytes:
+          type: integer
+        status:
+          $ref: '#/components/schemas/DocumentStatus'
+        uploadedBy:
+          $ref: '#/components/schemas/User'
+        createdAt:
+          type: string
+          format: date-time
+    Citation:
+      type: object
+      required:
+        - sourceId
+        - title
+        - url
+      properties:
+        sourceId:
+          type: string
+          format: uuid
+        title:
+          type: string
+        url:
+          type: string
+          format: uri
+        reference:
+          type:
+            - string
+            - 'null'
+          description: Referencia normativa concreta
+          examples:
+            - Art. 437 CCyCN
+    AiAnswer:
+      type: object
+      required:
+        - answer
+        - citations
+        - insufficientEvidence
+        - conversationId
+        - interactionId
+      properties:
+        answer:
+          type: string
+          description: Respuesta del asistente en Markdown
+        citations:
+          type: array
+          description: |
+            Fuentes referenciadas por la respuesta. Cada cita fue validada
+            contra una fuente real y accesible del modelo.
+          items:
+            $ref: '#/components/schemas/Citation'
+        insufficientEvidence:
+          type: boolean
+          description: |
+            `true` cuando el asistente no encontró evidencia suficiente y
+            responde con una negativa explícita. En ese caso `answer` explica
+            por qué no puede responder.
+        conversationId:
+          type: string
+          format: uuid
+        interactionId:
+          type: string
+          format: uuid
+          description: Identificador del registro de uso (RNF-12)
+    SearchLog:
+      type: object
+      required:
+        - id
+        - query
+        - resultCount
+        - createdAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        query:
+          type: string
+          examples:
+            - usucapión
+        resultCount:
+          type: integer
+          description: Cantidad de resultados devueltos (0 para los registrados aquí)
+        userId:
+          type:
+            - string
+            - 'null'
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+  parameters:
+    PageParam:
+      name: page
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    LimitParam:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    ModelIdParam:
+      name: modelId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    SourceIdParam:
+      name: sourceId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    CaseIdParam:
+      name: caseId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    DocumentIdParam:
+      name: documentId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    UserIdParam:
+      name: userId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    CategoryIdParam:
+      name: categoryId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  responses:
+    Unauthenticated:
+      description: No hay sesión válida
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: UNAUTHENTICATED
+              message: Authentication required
+    Forbidden:
+      description: El usuario no tiene permiso para la operación
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: FORBIDDEN
+              message: You do not have permission to perform this action
+    NotFound:
+      description: El recurso no existe o el usuario no tiene permiso de lectura
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: NOT_FOUND
+              message: Resource not found
+    ValidationError:
+      description: Datos inválidos
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: VALIDATION_ERROR
+              message: Invalid request data
+              details:
+                - field: title
+                  message: Title is required
+    Conflict:
+      description: El recurso ya existe
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: CONFLICT
+              message: Resource already exists
+    RateLimited:
+      description: Límite de uso excedido
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: RATE_LIMITED
+              message: Too many requests, please try again later

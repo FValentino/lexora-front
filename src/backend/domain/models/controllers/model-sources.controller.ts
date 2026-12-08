@@ -3,8 +3,8 @@ import {
     getModelSources,
     associateSourceToModel,
     disassociateSourceFromModel
-} from "../services/model-sources.service.js";
-import { sendError } from "../../../shared/utils/api-error.js";
+} from "../services/model-sources.service";
+import { sendError } from "../../../shared/utils/api-error";
 
 const ERROR_MESSAGES: Record<string, string> = {
     MODEL_NOT_FOUND: "Modelo no encontrado",

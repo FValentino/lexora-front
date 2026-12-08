@@ -2,14 +2,14 @@
 import { Router } from "express";
 import type { Router as ExpressRouter } from "express";
 
-import { authenticate } from "../../../shared/middlewares/authenticate.js";
-import { validate } from "../../../shared/middlewares/validate.js";
+import { authenticate } from "../../../shared/middlewares/authenticate";
+import { validate } from "../../../shared/middlewares/validate";
 import {
     createModelSchema,
     reviewModelSchema,
     updateModelSchema,
     updateModelVisibilitySchema,
-} from "../schemas/models.schema.js";
+} from "../schemas/models.schema";
 
 import {
     getModelsController,
@@ -18,13 +18,13 @@ import {
     updateModelController,
     updateModelVisibilityController,
     reviewModelController
-} from "../controllers/models.controller.js";
+} from "../controllers/models.controller";
 
 import {
     listModelSources,
     associateSource,
     disassociateSource
-} from "../controllers/model-sources.controller.js";
+} from "../controllers/model-sources.controller";
 
 const router: ExpressRouter = Router();
 

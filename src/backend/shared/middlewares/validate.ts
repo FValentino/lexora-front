@@ -1,6 +1,6 @@
 import type { NextFunction, Response, Request } from "express";
 import { z } from "zod";
-import { sendError } from "../utils/api-error.js";
+import { sendError } from "../utils/api-error";
 export function validate(schema: z.ZodType) {
     return (req: Request, res: Response, next: NextFunction) => {
         const result = schema.safeParse(req.body);

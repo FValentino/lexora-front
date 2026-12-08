@@ -1,6 +1,6 @@
 import type { Request, Response } from "express";
-import { getUsers, createUser, activateUser, deactivateUser, updateUserStatus } from "../services/users.service.js";
-import { sendError } from "../../../shared/utils/api-error.js";
+import { getUsers, createUser, activateUser, deactivateUser, updateUserStatus } from "../services/users.service";
+import { sendError } from "../../../shared/utils/api-error";
 
 export async function listUsers(req: Request, res: Response) {
     try {

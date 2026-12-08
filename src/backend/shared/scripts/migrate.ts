@@ -1,6 +1,6 @@
 import "reflect-metadata";
-import { AppDataSource } from "../config/data-source.js";
-import { env } from "../config/env.js";
+import { AppDataSource } from "../config/data-source";
+import { env } from "../config/env";
 
 type MigrationCommand = "run" | "undo";
 

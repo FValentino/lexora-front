@@ -1,8 +1,8 @@
 import type { Request, Response, NextFunction } from "express";
-import { env } from "../config/env.js";
-import { getSessionUser } from "../../features/auth/services/auth.service.js";
-import { sessionVersionMatches, verifySession } from "../../features/auth/services/session.service.js";
-import { sendError } from "../utils/api-error.js";
+import { env } from "../config/env";
+import { getSessionUser } from "../../features/auth/services/auth.service";
+import { sessionVersionMatches, verifySession } from "../../features/auth/services/session.service";
+import { sendError } from "../utils/api-error";
 
 function unauthorized(res: Response, code: string, message: string) {
     return sendError(res, 401, code, message);

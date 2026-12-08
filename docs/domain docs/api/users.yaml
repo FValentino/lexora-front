@@ -1,0 +1,208 @@
+collection:
+  get:
+    tags: [Users]
+    summary: Listar usuarios
+    description: |
+      Lista los usuarios del estudio. **Solo administrador.**
+      El frontend usa esta lista para poblar el selector de colaboradores
+      de un caso. Ver RF-03 y CU-11.
+    operationId: listUsers
+    parameters:
+      - $ref: './openapi.yaml#/components/parameters/PageParam'
+      - $ref: './openapi.yaml#/components/parameters/LimitParam'
+      - name: search
+        in: query
+        description: Filtra por nombre o email
+        schema:
+          type: string
+      - name: active
+        in: query
+        description: Filtra por estado de la cuenta
+        schema:
+          type: boolean
+    responses:
+      '200':
+        description: Lista paginada de usuarios
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: './openapi.yaml#/components/schemas/Pagination'
+                - type: object
+                  required: [items]
+                  properties:
+                    items:
+                      type: array
+                      items:
+                        $ref: '#/components/schemas/User'
+      '401':
+        $ref: './openapi.yaml#/components/responses/Unauthenticated'
+      '403':
+        $ref: './openapi.yaml#/components/responses/Forbidden'
+  post:
+    tags: [Users]
+    summary: Crear usuario
+    description: |
+      Crea un usuario con una contraseña temporal. **Solo administrador.**
+      No hay registro público (ADR-002). Ver RF-03.
+    operationId: createUser
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/UserCreate'
+    responses:
+      '201':
+        description: Usuario creado
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/User'
+      '401':
+        $ref: './openapi.yaml#/components/responses/Unauthenticated'
+      '403':
+        $ref: './openapi.yaml#/components/responses/Forbidden'
+      '409':
+        $ref: './openapi.yaml#/components/responses/Conflict'
+      '422':
+        $ref: './openapi.yaml#/components/responses/ValidationError'
+
+item:
+  get:
+    tags: [Users]
+    summary: Obtener un usuario
+    description: Obtiene el detalle de un usuario. **Solo administrador.**
+    operationId: getUser
+    parameters:
+      - $ref: './openapi.yaml#/components/parameters/UserIdParam'
+    responses:
+      '200':
+        description: Usuario
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/User'
+      '401':
+        $ref: './openapi.yaml#/components/responses/Unauthenticated'
+      '403':
+        $ref: './openapi.yaml#/components/responses/Forbidden'
+      '404':
+        $ref: './openapi.yaml#/components/responses/NotFound'
+  patch:
+    tags: [Users]
+    summary: Editar un usuario
+    description: Actualiza nombre o rol. **Solo administrador.**
+    operationId: updateUser
+    parameters:
+      - $ref: './openapi.yaml#/components/parameters/UserIdParam'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              fullName:
+                type: string
+                minLength: 1
+              isPlatformAdmin:
+                type: boolean
+    responses:
+      '200':
+        description: Usuario actualizado
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/User'
+      '401':
+        $ref: './openapi.yaml#/components/responses/Unauthenticated'
+      '403':
+        $ref: './openapi.yaml#/components/responses/Forbidden'
+      '404':
+        $ref: './openapi.yaml#/components/responses/NotFound'
+      '422':
+        $ref: './openapi.yaml#/components/responses/ValidationError'
+
+status:
+  patch:
+    tags: [Users]
+    summary: Activar o desactivar un usuario
+    description: |
+      Activa o desactiva la cuenta. Un usuario desactivado no puede iniciar
+      sesión. **Solo administrador.** Ver RF-03.
+    operationId: updateUserStatus
+    parameters:
+      - $ref: './openapi.yaml#/components/parameters/UserIdParam'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [active]
+            properties:
+              active:
+                type: boolean
+    responses:
+      '200':
+        description: Estado actualizado
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/User'
+      '401':
+        $ref: './openapi.yaml#/components/responses/Unauthenticated'
+      '403':
+        $ref: './openapi.yaml#/components/responses/Forbidden'
+      '404':
+        $ref: './openapi.yaml#/components/responses/NotFound'
+      '422':
+        description: Un administrador no puede desactivar su propia cuenta
+        content:
+          application/json:
+            schema:
+              $ref: './openapi.yaml#/components/schemas/Error'
+            example:
+              error:
+                code: CANNOT_DEACTIVATE_SELF
+                message: You cannot deactivate your own account
+
+components:
+  schemas:
+    User:
+      type: object
+      required: [id, email, fullName, isPlatformAdmin, active, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        fullName:
+          type: string
+        isPlatformAdmin:
+          type: boolean
+        active:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+    UserCreate:
+      type: object
+      required: [email, fullName, password]
+      properties:
+        email:
+          type: string
+          format: email
+        fullName:
+          type: string
+          minLength: 1
+        password:
+          type: string
+          format: password
+          minLength: 8
+        isPlatformAdmin:
+          type: boolean
+          default: false

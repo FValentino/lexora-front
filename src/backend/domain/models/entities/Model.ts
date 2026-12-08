@@ -7,8 +7,8 @@ import {
     JoinColumn,
     ManyToOne,
 } from "typeorm";
-import { Category } from "../../categories/entities/Category.js";
-import { Jurisdiction } from "../../jurisdictions/entities/Jurisdiction.js";
+import { Category } from "../../categories/entities/Category";
+import { Jurisdiction } from "../../jurisdictions/entities/Jurisdiction";
 
 @Entity({ name: "models", schema: "public" })
 export class Model {

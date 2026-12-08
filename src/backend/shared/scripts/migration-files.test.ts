@@ -8,7 +8,7 @@ import {
     listMigrationFiles,
     migrationGlob,
     migrationsDirectory,
-} from "./migration-files.js";
+} from "./migration-files";
 
 test("a generated migration is discovered by the migration list", () => {
     const dir = mkdtempSync(join(tmpdir(), "lexora-migrations-"));

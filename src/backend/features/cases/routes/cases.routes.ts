@@ -1,9 +1,9 @@
 import { Router } from "express";
 import type { Router as ExpressRouter } from "express";
 
-import { authenticate } from "../../../shared/middlewares/authenticate.js";
-import { verifyCaseMembership } from "../middlewares/verifyCaseMembership.js";
-import { getCaseController } from "../controllers/cases.controller.js";
+import { authenticate } from "../../../shared/middlewares/authenticate";
+import { verifyCaseMembership } from "../middlewares/verifyCaseMembership";
+import { getCaseController } from "../controllers/cases.controller";
 
 const router: ExpressRouter = Router();
 

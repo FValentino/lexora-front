@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { decideSourceWrite, sourceIsReadable, visibleSourceMatches } from "./source-policy.js";
+import { decideSourceWrite, sourceIsReadable, visibleSourceMatches } from "./source-policy";
 
 const admin = { userId: "admin-id", isPlatformAdmin: true };
 const owner = { userId: "owner-id", isPlatformAdmin: false };

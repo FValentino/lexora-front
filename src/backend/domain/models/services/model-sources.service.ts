@@ -1,7 +1,7 @@
-import { AppDataSource } from "../../../shared/config/data-source.js";
-import type { Principal, Visibility } from "../../../shared/authorization/authorization.service.js";
-import { canRead, canWrite } from "../../../shared/authorization/authorization.service.js";
-import { buildVisibilityClause } from "../../../shared/utils/visibility.js";
+import { AppDataSource } from "../../../shared/config/data-source";
+import type { Principal, Visibility } from "../../../shared/authorization/authorization.service";
+import { canRead, canWrite } from "../../../shared/authorization/authorization.service";
+import { buildVisibilityClause } from "../../../shared/utils/visibility";
 
 interface ModelAccessRow {
     id: string;

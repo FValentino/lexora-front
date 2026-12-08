@@ -1,0 +1,206 @@
+collection:
+  get:
+    tags: [Sources]
+    summary: Listar fuentes
+    description: |
+      Lista las fuentes jurídicas registradas. Se usa para asociar fuentes a
+      modelos y para consultar la procedencia del contenido. Ver RF-12.
+    operationId: listSources
+    parameters:
+      - $ref: './openapi.yaml#/components/parameters/PageParam'
+      - $ref: './openapi.yaml#/components/parameters/LimitParam'
+      - name: type
+        in: query
+        schema:
+          $ref: './openapi.yaml#/components/schemas/SourceType'
+      - name: q
+        in: query
+        description: Filtra por título
+        schema:
+          type: string
+    responses:
+      '200':
+        description: Lista paginada de fuentes
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: './openapi.yaml#/components/schemas/Pagination'
+                - type: object
+                  required: [items]
+                  properties:
+                    items:
+                      type: array
+                      items:
+                        $ref: '#/components/schemas/Source'
+      '401':
+        $ref: './openapi.yaml#/components/responses/Unauthenticated'
+  post:
+    tags: [Sources]
+    summary: Crear fuente
+    description: |
+      Registra una fuente jurídica. Si ya existe una fuente con la misma URL,
+      responde **409** con la fuente existente en `details` para que el cliente
+      pueda asociarla en lugar de duplicarla. Ver RF-13.
+    operationId: createSource
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/SourceCreate'
+    responses:
+      '201':
+        description: Fuente creada
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Source'
+      '401':
+        $ref: './openapi.yaml#/components/responses/Unauthenticated'
+      '409':
+        description: Ya existe una fuente con la misma URL
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                error:
+                  $ref: './openapi.yaml#/components/schemas/ErrorBody'
+                existing:
+                  $ref: '#/components/schemas/Source'
+            example:
+              error:
+                code: SOURCE_EXISTS
+                message: A source with this URL already exists
+              existing:
+                id: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+                title: Código Civil y Comercial de la Nación
+                url: https://servicios.infoleg.gob.ar/infolegInternet/anexos/235000-239999/235975/norma.htm
+                type: legislacion
+                reference: null
+                createdAt: '2026-10-22T14:30:00Z'
+      '422':
+        $ref: './openapi.yaml#/components/responses/ValidationError'
+
+item:
+  get:
+    tags: [Sources]
+    summary: Obtener una fuente
+    operationId: getSource
+    parameters:
+      - $ref: './openapi.yaml#/components/parameters/SourceIdParam'
+    responses:
+      '200':
+        description: Fuente
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Source'
+      '401':
+        $ref: './openapi.yaml#/components/responses/Unauthenticated'
+      '404':
+        $ref: './openapi.yaml#/components/responses/NotFound'
+  patch:
+    tags: [Sources]
+    summary: Editar una fuente
+    description: Actualiza los metadatos de una fuente.
+    operationId: updateSource
+    parameters:
+      - $ref: './openapi.yaml#/components/parameters/SourceIdParam'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              title:
+                type: string
+                minLength: 1
+              url:
+                type: string
+                format: uri
+              type:
+                $ref: './openapi.yaml#/components/schemas/SourceType'
+              reference:
+                type: string
+                description: Cita textual o referencia normativa
+    responses:
+      '200':
+        description: Fuente actualizada
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Source'
+      '401':
+        $ref: './openapi.yaml#/components/responses/Unauthenticated'
+      '404':
+        $ref: './openapi.yaml#/components/responses/NotFound'
+      '409':
+        $ref: './openapi.yaml#/components/responses/Conflict'
+  delete:
+    tags: [Sources]
+    summary: Eliminar una fuente
+    description: |
+      Elimina una fuente. Falla con **409** si la fuente está asociada a algún
+      modelo, para no dejar modelos sin procedencia.
+    operationId: deleteSource
+    parameters:
+      - $ref: './openapi.yaml#/components/parameters/SourceIdParam'
+    responses:
+      '204':
+        description: Fuente eliminada
+      '401':
+        $ref: './openapi.yaml#/components/responses/Unauthenticated'
+      '404':
+        $ref: './openapi.yaml#/components/responses/NotFound'
+      '409':
+        description: La fuente está asociada a uno o más modelos
+        content:
+          application/json:
+            schema:
+              $ref: './openapi.yaml#/components/schemas/Error'
+            example:
+              error:
+                code: SOURCE_IN_USE
+                message: Source is associated with one or more models
+
+components:
+  schemas:
+    Source:
+      type: object
+      required: [id, title, url, type, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+          examples: [Código Civil y Comercial de la Nación]
+        url:
+          type: string
+          format: uri
+        type:
+          $ref: './openapi.yaml#/components/schemas/SourceType'
+        reference:
+          type: [string, 'null']
+          description: Cita textual o referencia normativa concreta
+          examples: ['Art. 437 CCyCN']
+        createdAt:
+          type: string
+          format: date-time
+    SourceCreate:
+      type: object
+      required: [title, url, type]
+      properties:
+        title:
+          type: string
+          minLength: 1
+        url:
+          type: string
+          format: uri
+        type:
+          $ref: './openapi.yaml#/components/schemas/SourceType'
+        reference:
+          type: string

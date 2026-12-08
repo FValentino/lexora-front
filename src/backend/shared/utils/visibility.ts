@@ -1,4 +1,4 @@
-import type { Principal } from "../authorization/authorization.service.js";
+import type { Principal } from "../authorization/authorization.service";
 
 export interface VisibilityFragment {
     sql: string;

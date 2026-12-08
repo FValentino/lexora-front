@@ -1,11 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createCategorySchema } from "../../categories/schemas/categories.schema.js";
+import { createCategorySchema } from "../../categories/schemas/categories.schema";
 import {
     createModelSchema,
     reviewModelSchema,
     updateModelVisibilitySchema,
-} from "./models.schema.js";
+} from "./models.schema";
 
 test("model creation validates required content and visibility", () => {
     const model = {
