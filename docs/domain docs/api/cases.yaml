@@ -1,0 +1,305 @@
+collection:
+  get:
+    tags: [Cases]
+    summary: Listar mis casos
+    description: |
+      Lista los casos de los que el usuario es miembro (propietario o
+      colaborador). **Nunca devuelve casos ajenos, ni siquiera al
+      administrador.** Ver RF-17 y ADR-004.
+    operationId: listCases
+    parameters:
+      - $ref: './openapi.yaml#/components/parameters/PageParam'
+      - $ref: './openapi.yaml#/components/parameters/LimitParam'
+      - name: status
+        in: query
+        schema:
+          $ref: './openapi.yaml#/components/schemas/CaseStatus'
+      - name: q
+        in: query
+        description: Filtra por título del caso
+        schema:
+          type: string
+    responses:
+      '200':
+        description: Lista paginada de casos
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: './openapi.yaml#/components/schemas/Pagination'
+                - type: object
+                  required: [items]
+                  properties:
+                    items:
+                      type: array
+                      items:
+                        $ref: '#/components/schemas/CaseSummary'
+      '401':
+        $ref: './openapi.yaml#/components/responses/Unauthenticated'
+  post:
+    tags: [Cases]
+    summary: Crear un caso
+    description: |
+      Crea un caso. El creador queda automáticamente como propietario
+      (`owner`). Ver RF-18 y RN-09.
+    operationId: createCase
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/CaseCreate'
+    responses:
+      '201':
+        description: Caso creado
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Case'
+      '401':
+        $ref: './openapi.yaml#/components/responses/Unauthenticated'
+      '422':
+        $ref: './openapi.yaml#/components/responses/ValidationError'
+
+item:
+  get:
+    tags: [Cases]
+    summary: Obtener un caso
+    description: |
+      Devuelve el detalle del caso. Si el usuario no es miembro, responde
+      **404** (no 403). Ver RF-17.
+    operationId: getCase
+    parameters:
+      - $ref: './openapi.yaml#/components/parameters/CaseIdParam'
+    responses:
+      '200':
+        description: Detalle del caso
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Case'
+      '401':
+        $ref: './openapi.yaml#/components/responses/Unauthenticated'
+      '404':
+        $ref: './openapi.yaml#/components/responses/NotFound'
+  patch:
+    tags: [Cases]
+    summary: Editar un caso
+    description: |
+      Actualiza los datos del caso. Solo el propietario puede editarlo.
+    operationId: updateCase
+    parameters:
+      - $ref: './openapi.yaml#/components/parameters/CaseIdParam'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              title:
+                type: string
+                minLength: 1
+                maxLength: 200
+              description:
+                type: string
+              status:
+                $ref: './openapi.yaml#/components/schemas/CaseStatus'
+    responses:
+      '200':
+        description: Caso actualizado
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Case'
+      '401':
+        $ref: './openapi.yaml#/components/responses/Unauthenticated'
+      '403':
+        $ref: './openapi.yaml#/components/responses/Forbidden'
+      '404':
+        $ref: './openapi.yaml#/components/responses/NotFound'
+  delete:
+    tags: [Cases]
+    summary: Archivar un caso
+    description: |
+      Archiva el caso (no lo elimina físicamente). Solo el propietario.
+    operationId: archiveCase
+    parameters:
+      - $ref: './openapi.yaml#/components/parameters/CaseIdParam'
+    responses:
+      '204':
+        description: Caso archivado
+      '401':
+        $ref: './openapi.yaml#/components/responses/Unauthenticated'
+      '403':
+        $ref: './openapi.yaml#/components/responses/Forbidden'
+      '404':
+        $ref: './openapi.yaml#/components/responses/NotFound'
+
+members:
+  get:
+    tags: [Cases]
+    summary: Listar los miembros de un caso
+    description: |
+      Devuelve los miembros del caso con su rol. Accesible a cualquier miembro.
+      Ver CU-09.
+    operationId: listCaseMembers
+    parameters:
+      - $ref: './openapi.yaml#/components/parameters/CaseIdParam'
+    responses:
+      '200':
+        description: Miembros del caso
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [items]
+              properties:
+                items:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/CaseMember'
+      '401':
+        $ref: './openapi.yaml#/components/responses/Unauthenticated'
+      '404':
+        $ref: './openapi.yaml#/components/responses/NotFound'
+  post:
+    tags: [Cases]
+    summary: Agregar un colaborador
+    description: |
+      Agrega un usuario como colaborador del caso. **Solo el propietario
+      puede gestionar la membresía.** Ver RF-19, CU-09 y RN-10.
+    operationId: addCaseMember
+    parameters:
+      - $ref: './openapi.yaml#/components/parameters/CaseIdParam'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [userId]
+            properties:
+              userId:
+                type: string
+                format: uuid
+    responses:
+      '201':
+        description: Colaborador agregado
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CaseMember'
+      '401':
+        $ref: './openapi.yaml#/components/responses/Unauthenticated'
+      '403':
+        $ref: './openapi.yaml#/components/responses/Forbidden'
+      '404':
+        $ref: './openapi.yaml#/components/responses/NotFound'
+      '409':
+        description: El usuario ya es miembro del caso
+        content:
+          application/json:
+            schema:
+              $ref: './openapi.yaml#/components/schemas/Error'
+
+member:
+  delete:
+    tags: [Cases]
+    summary: Revocar el acceso de un colaborador
+    description: |
+      Revoca el acceso. El efecto es inmediato: el colaborador deja de ver el
+      caso y sus documentos en la siguiente petición. **Solo el propietario.**
+      No se puede revocar al propietario. Ver RF-19, CU-10 y RN-11.
+    operationId: removeCaseMember
+    parameters:
+      - $ref: './openapi.yaml#/components/parameters/CaseIdParam'
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    responses:
+      '204':
+        description: Acceso revocado
+      '401':
+        $ref: './openapi.yaml#/components/responses/Unauthenticated'
+      '403':
+        description: El usuario no es el propietario, o se intenta revocar al propietario
+        content:
+          application/json:
+            schema:
+              $ref: './openapi.yaml#/components/schemas/Error'
+            example:
+              error:
+                code: CANNOT_REMOVE_OWNER
+                message: The case owner cannot be removed
+      '404':
+        $ref: './openapi.yaml#/components/responses/NotFound'
+
+components:
+  schemas:
+    CaseSummary:
+      type: object
+      required: [id, title, status, myRole, memberCount, documentCount, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        status:
+          $ref: './openapi.yaml#/components/schemas/CaseStatus'
+        myRole:
+          allOf:
+            - $ref: './openapi.yaml#/components/schemas/CaseMemberRole'
+          description: Rol del usuario que consulta dentro de este caso
+        memberCount:
+          type: integer
+        documentCount:
+          type: integer
+        updatedAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+    Case:
+      allOf:
+        - $ref: '#/components/schemas/CaseSummary'
+        - type: object
+          required: [description, owner]
+          properties:
+            description:
+              type: [string, 'null']
+            owner:
+              $ref: './users.yaml#/components/schemas/User'
+            members:
+              type: array
+              items:
+                $ref: '#/components/schemas/CaseMember'
+    CaseCreate:
+      type: object
+      required: [title]
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description:
+          type: string
+    CaseMember:
+      type: object
+      required: [userId, role, addedAt]
+      properties:
+        userId:
+          type: string
+          format: uuid
+        user:
+          $ref: './users.yaml#/components/schemas/User'
+        role:
+          $ref: './openapi.yaml#/components/schemas/CaseMemberRole'
+        addedAt:
+          type: string
+          format: date-time

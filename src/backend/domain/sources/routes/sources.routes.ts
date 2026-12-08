@@ -5,10 +5,10 @@ import {
     getSource,
     editSource,
     removeSource
-} from "../controllers/sources.controller.js";
-import { authenticate } from "../../../shared/middlewares/authenticate.js";
-import { validate } from "../../../shared/middlewares/validate.js";
-import { createSourceSchema, updateSourceSchema } from "../schemas/sources.schema.js";
+} from "../controllers/sources.controller";
+import { authenticate } from "../../../shared/middlewares/authenticate";
+import { validate } from "../../../shared/middlewares/validate";
+import { createSourceSchema, updateSourceSchema } from "../schemas/sources.schema";
 
 const router: Router = Router();
 

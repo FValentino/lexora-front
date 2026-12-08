@@ -1,8 +1,8 @@
-import { AppDataSource } from "../../../shared/config/data-source.js";
-import type { Principal } from "../../../shared/authorization/authorization.service.js";
-import { buildVisibilityClause } from "../../../shared/utils/visibility.js";
-import { normalizeUrl, sourceColumns } from "./source-sql.js";
-import { decideSourceWrite, sourceIsReadable, visibleSourceMatches } from "./source-policy.js";
+import { AppDataSource } from "../../../shared/config/data-source";
+import type { Principal } from "../../../shared/authorization/authorization.service";
+import { buildVisibilityClause } from "../../../shared/utils/visibility";
+import { normalizeUrl, sourceColumns } from "./source-sql";
+import { decideSourceWrite, sourceIsReadable, visibleSourceMatches } from "./source-policy";
 
 interface GetSourcesParams {
     page: number;

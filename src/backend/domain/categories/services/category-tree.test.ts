@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { assertCategoryHierarchy, buildCategoryTree, categoryDepthWithParent } from "./category-tree.js";
+import { assertCategoryHierarchy, buildCategoryTree, categoryDepthWithParent } from "./category-tree";
 
 const categories = [
     { id: "root", parentId: null },

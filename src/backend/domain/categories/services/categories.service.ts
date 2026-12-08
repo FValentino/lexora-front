@@ -1,7 +1,7 @@
 
-import { AppDataSource } from "../../../shared/config/data-source.js";
-import { Category } from "../entities/Category.js";
-import { assertCategoryHierarchy, buildCategoryTree, categoryDepthWithParent } from "./category-tree.js";
+import { AppDataSource } from "../../../shared/config/data-source";
+import { Category } from "../entities/Category";
+import { assertCategoryHierarchy, buildCategoryTree, categoryDepthWithParent } from "./category-tree";
 
 interface CreateCategoryData {
     name: string;

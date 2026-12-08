@@ -6,9 +6,9 @@ import {
     getSourceById,
     updateSource,
     deleteSource
-} from "../services/sources.service.js";
-import { parsePagination } from "../../../shared/utils/pagination.js";
-import { sendError } from "../../../shared/utils/api-error.js";
+} from "../services/sources.service";
+import { parsePagination } from "../../../shared/utils/pagination";
+import { sendError } from "../../../shared/utils/api-error";
 
 export const listSources: RequestHandler = async (req, res) => {
     try {

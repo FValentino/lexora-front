@@ -2,15 +2,15 @@
 import express, { type Express, type NextFunction, type Request, type Response } from "express";
 import cookieParser from "cookie-parser";
 
-import authRoutes from "./features/auth/routes/auth.routes.js";
-import adminRoutes from "./features/admin/routes/admin.routes.js";
-import usersRoutes from "./domain/users/routes/users.routes.js";
-import modelsRoutes from "./domain/models/routes/models.routes.js";
-import categoriesRoutes from "./domain/categories/routes/categories.routes.js";
-import jurisdictionsRoutes from "./domain/jurisdictions/routes/jurisdictions.routes.js";
-import sourcesRoutes from "./domain/sources/routes/sources.routes.js";
-import casesRoutes from "./features/cases/routes/cases.routes.js";
-import { sendError } from "./shared/utils/api-error.js";
+import authRoutes from "./features/auth/routes/auth.routes";
+import adminRoutes from "./features/admin/routes/admin.routes";
+import usersRoutes from "./domain/users/routes/users.routes";
+import modelsRoutes from "./domain/models/routes/models.routes";
+import categoriesRoutes from "./domain/categories/routes/categories.routes";
+import jurisdictionsRoutes from "./domain/jurisdictions/routes/jurisdictions.routes";
+import sourcesRoutes from "./domain/sources/routes/sources.routes";
+import casesRoutes from "./features/cases/routes/cases.routes";
+import { sendError } from "./shared/utils/api-error";
 const app: Express = express();
 
 app.use(express.json());

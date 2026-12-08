@@ -1,6 +1,6 @@
 import type { Request, Response } from "express";
-import { getCategories, createCategory, updateCategory } from "../services/categories.service.js";
-import { sendError } from "../../../shared/utils/api-error.js";
+import { getCategories, createCategory, updateCategory } from "../services/categories.service";
+import { sendError } from "../../../shared/utils/api-error";
 
 
 

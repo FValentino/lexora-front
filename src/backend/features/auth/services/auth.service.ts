@@ -1,9 +1,9 @@
 import bcrypt from "bcrypt";
-import { AppDataSource } from "../../../shared/config/data-source.js";
-import { User } from "../../../domain/users/entities/User.js";
-import { env } from "../../../shared/config/env.js";
-import { signSession } from "./session.service.js";
-import type { ChangePasswordDTO, LoginDTO } from "../dtos/auth.dto.js";
+import { AppDataSource } from "../../../shared/config/data-source";
+import { User } from "../../../domain/users/entities/User";
+import { env } from "../../../shared/config/env";
+import { signSession } from "./session.service";
+import type { ChangePasswordDTO, LoginDTO } from "../dtos/auth.dto";
 
 const userRepository = AppDataSource.getRepository(User);
 

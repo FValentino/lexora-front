@@ -1,0 +1,144 @@
+login:
+  post:
+    tags: [Auth]
+    summary: Iniciar sesión
+    description: |
+      Autentica al usuario y establece la cookie de sesión `lexora_session`.
+      Ver RF-01 y CU-01.
+    operationId: login
+    security: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [email, password]
+            properties:
+              email:
+                type: string
+                format: email
+                examples: [ana.gomez@estudio.example]
+              password:
+                type: string
+                format: password
+                minLength: 8
+          example:
+            email: ana.gomez@estudio.example
+            password: demo1234
+    responses:
+      '200':
+        description: Sesión iniciada
+        headers:
+          Set-Cookie:
+            description: Cookie de sesión `lexora_session`
+            schema:
+              type: string
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AuthUser'
+      '401':
+        description: |
+          Credenciales inválidas. El mensaje es genérico y no revela
+          si el email existe.
+        content:
+          application/json:
+            schema:
+              $ref: './openapi.yaml#/components/schemas/Error'
+            example:
+              error:
+                code: INVALID_CREDENTIALS
+                message: Invalid email or password
+      '422':
+        $ref: './openapi.yaml#/components/responses/ValidationError'
+
+logout:
+  post:
+    tags: [Auth]
+    summary: Cerrar sesión
+    description: Invalida la sesión actual y elimina la cookie. Ver RF-01.
+    operationId: logout
+    responses:
+      '204':
+        description: Sesión cerrada
+      '401':
+        $ref: './openapi.yaml#/components/responses/Unauthenticated'
+
+me:
+  get:
+    tags: [Auth]
+    summary: Obtener el usuario de la sesión
+    description: |
+      Devuelve el usuario autenticado. El frontend usa esta ruta para
+      el renderizado en el servidor y la protección de rutas.
+      Ver RF-04.
+    operationId: getCurrentUser
+    responses:
+      '200':
+        description: Usuario de la sesión
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AuthUser'
+      '401':
+        $ref: './openapi.yaml#/components/responses/Unauthenticated'
+
+password:
+  patch:
+    tags: [Auth]
+    summary: Cambiar la contraseña
+    description: |
+      Cambia la contraseña del usuario autenticado.
+      Requiere la contraseña actual. Ver RF-02.
+    operationId: changePassword
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [currentPassword, newPassword]
+            properties:
+              currentPassword:
+                type: string
+                format: password
+              newPassword:
+                type: string
+                format: password
+                minLength: 8
+    responses:
+      '204':
+        description: Contraseña actualizada
+      '401':
+        $ref: './openapi.yaml#/components/responses/Unauthenticated'
+      '422':
+        description: La contraseña actual es incorrecta o la nueva no cumple los requisitos
+        content:
+          application/json:
+            schema:
+              $ref: './openapi.yaml#/components/schemas/Error'
+            example:
+              error:
+                code: INVALID_CURRENT_PASSWORD
+                message: Current password is incorrect
+
+components:
+  schemas:
+    AuthUser:
+      type: object
+      required: [id, email, fullName, isPlatformAdmin]
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        fullName:
+          type: string
+        isPlatformAdmin:
+          type: boolean
+          description: |
+            El administrador gestiona usuarios y cura el catálogo.
+            No accede a casos de los que no es miembro (ADR-004).

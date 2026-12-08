@@ -1,6 +1,6 @@
 import type { Request, Response } from "express";
-import { getJurisdictions } from "../services/jurisdictions.service.js";
-import { sendError } from "../../../shared/utils/api-error.js";
+import { getJurisdictions } from "../services/jurisdictions.service";
+import { sendError } from "../../../shared/utils/api-error";
 
 
 

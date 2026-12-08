@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildVisibilityClause } from "./visibility.js";
+import { buildVisibilityClause } from "./visibility";
 
 const admin = { userId: "admin-id", isPlatformAdmin: true };
 const member = { userId: "member-id", isPlatformAdmin: false };

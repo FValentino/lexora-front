@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildModelListSql, sourceVisibilityForModel } from "./model-query.js";
+import { buildModelListSql, sourceVisibilityForModel } from "./model-query";
 
 const admin = { userId: "admin-id", isPlatformAdmin: true };
 const member = { userId: "member-id", isPlatformAdmin: false };

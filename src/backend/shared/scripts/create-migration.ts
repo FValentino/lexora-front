@@ -1,4 +1,4 @@
-import { createMigrationFile } from "./migration-files.js";
+import { createMigrationFile } from "./migration-files";
 
 function main(): void {
     const rawName = process.argv[2];

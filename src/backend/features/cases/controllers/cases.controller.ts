@@ -1,6 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
-import { getCaseDetail } from "../services/case.service.js";
-import { sendError } from "../../../shared/utils/api-error.js";
+import { getCaseDetail } from "../services/case.service";
+import { sendError } from "../../../shared/utils/api-error";
 
 export async function getCaseController(req: Request, res: Response, next: NextFunction) {
     try {

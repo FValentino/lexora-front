@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { MAX_LIMIT, parsePagination, parsePositiveInteger } from "./pagination.js";
+import { MAX_LIMIT, parsePagination, parsePositiveInteger } from "./pagination";
 
 test("negative and zero values fall back to defaults", () => {
     assert.deepEqual(parsePagination({ page: "-1", limit: "0" }), { page: 1, limit: 10 });

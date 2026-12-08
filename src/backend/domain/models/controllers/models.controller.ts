@@ -6,9 +6,9 @@ import {
     updateModel,
     updateModelVisibility,
     reviewModel
-} from "../services/models.service.js";
-import { parsePagination } from "../../../shared/utils/pagination.js";
-import { sendError } from "../../../shared/utils/api-error.js";
+} from "../services/models.service";
+import { parsePagination } from "../../../shared/utils/pagination";
+import { sendError } from "../../../shared/utils/api-error";
 
 
 

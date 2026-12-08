@@ -7,7 +7,7 @@ import {
     sessionVersionMatches,
     signSession,
     verifySession,
-} from "./session.service.js";
+} from "./session.service";
 
 const secret = "test-secret";
 const claims = {

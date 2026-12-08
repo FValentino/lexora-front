@@ -1,6 +1,6 @@
-import type { Principal, Visibility, VisibilityResource } from "../../../shared/authorization/authorization.service.js";
-import { canRead, canWrite } from "../../../shared/authorization/authorization.service.js";
-import { normalizeUrl } from "./source-sql.js";
+import type { Principal, Visibility, VisibilityResource } from "../../../shared/authorization/authorization.service";
+import { canRead, canWrite } from "../../../shared/authorization/authorization.service";
+import { normalizeUrl } from "./source-sql";
 
 export type SourceWriteDecision = "allow" | "not_found" | "forbidden";
 

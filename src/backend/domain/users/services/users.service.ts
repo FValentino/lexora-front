@@ -1,8 +1,8 @@
 import bcrypt from "bcrypt";
-import { AppDataSource } from "../../../shared/config/data-source.js";
-import { User } from "../entities/User.js";
+import { AppDataSource } from "../../../shared/config/data-source";
+import { User } from "../entities/User";
 import { ILike } from "typeorm";
-import { canDeactivateUser } from "./user-policy.js";
+import { canDeactivateUser } from "./user-policy";
 
 interface CreateUserData {
     full_name: string;

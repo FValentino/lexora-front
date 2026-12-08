@@ -1,9 +1,9 @@
-import { AppDataSource } from "../../../shared/config/data-source.js";
-import { Model } from "../entities/Model.js";
-import type { Principal, Visibility } from "../../../shared/authorization/authorization.service.js";
-import { canRead, canWrite } from "../../../shared/authorization/authorization.service.js";
-import { buildModelListSql, sourceVisibilityForModel } from "./model-query.js";
-import type { ModelSort, ReviewStatus } from "./model-query.js";
+import { AppDataSource } from "../../../shared/config/data-source";
+import { Model } from "../entities/Model";
+import type { Principal, Visibility } from "../../../shared/authorization/authorization.service";
+import { canRead, canWrite } from "../../../shared/authorization/authorization.service";
+import { buildModelListSql, sourceVisibilityForModel } from "./model-query";
+import type { ModelSort, ReviewStatus } from "./model-query";
 
 interface GetModelsParams {
     userId: string;

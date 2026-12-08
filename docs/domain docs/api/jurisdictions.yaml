@@ -1,0 +1,40 @@
+collection:
+  get:
+    tags: [Jurisdictions]
+    summary: Listar jurisdicciones
+    description: |
+      Lista las jurisdicciones disponibles. Se usa para poblar filtros y
+      formularios. Ver RF-24.
+    operationId: listJurisdictions
+    responses:
+      '200':
+        description: Lista de jurisdicciones
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [items]
+              properties:
+                items:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/Jurisdiction'
+      '401':
+        $ref: './openapi.yaml#/components/responses/Unauthenticated'
+
+components:
+  schemas:
+    Jurisdiction:
+      type: object
+      required: [id, name, code]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          examples: [Corrientes]
+        code:
+          type: string
+          description: Código estable del sistema
+          examples: [AR-W]
