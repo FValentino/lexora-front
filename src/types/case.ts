@@ -38,3 +38,9 @@ export type CaseSummary = {
   createdAt: string;
   updatedAt: string;
 };
+
+export type CaseDetail = CaseSummary & {
+  description: string | null;
+  owner: User;
+  members: CaseMember[];
+};

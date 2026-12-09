@@ -1,29 +1,21 @@
-import type { CaseMember, CaseMemberRole, CaseStatus, CaseSummary, User } from "@/types/case";
-
-function createMockUser(id: string, fullName: string, email: string): User {
-  return {
-    id,
-    fullName,
-    email,
-    isPlatformAdmin: false,
-    active: true,
-    createdAt: "2026-11-01T09:00:00.000Z",
-  };
-}
-
-const ana = createMockUser("11111111-1111-4111-8111-111111111111", "Ana Gómez", "ana.gomez@estudio.example");
-const bruno = createMockUser("33333333-3333-4333-8333-333333333333", "Bruno Díaz", "bruno.diaz@estudio.example");
-const carla = createMockUser("44444444-4444-4444-8444-444444444444", "Carla Ruiz", "carla.ruiz@estudio.example");
-
-export const CURRENT_USER_ID = ana.id;
+import { ana, bruno, carla, CURRENT_USER_ID } from "@/mocks/caseUsers";
+import { findCaseDocuments } from "@/mocks/documents";
+import type {
+  CaseDetail,
+  CaseMember,
+  CaseMemberRole,
+  CaseStatus,
+  CaseSummary,
+  User,
+} from "@/types/case";
 
 export type StoredCase = {
   id: string;
   title: string;
   description: string | null;
   status: CaseStatus;
+  owner: User;
   members: CaseMember[];
-  documentCount: number;
   createdAt: string;
   updatedAt: string;
 };
@@ -42,11 +34,11 @@ function createMockCase({ owner, collaborators = [], ...data }: MockCase): Store
   return {
     description: null,
     status: "abierto",
+    owner,
     members: [
       toMember(owner, "owner"),
       ...collaborators.map((user) => toMember(user, "collaborator")),
     ],
-    documentCount: 0,
     updatedAt: data.createdAt,
     ...data,
   };
@@ -59,7 +51,6 @@ export const cases: StoredCase[] = [
     description: "Reclamo por despido sin causa e indemnización impaga.",
     owner: ana,
     collaborators: [bruno],
-    documentCount: 3,
     createdAt: "2026-11-10T10:00:00.000Z",
     updatedAt: "2026-12-05T15:20:00.000Z",
   }),
@@ -68,7 +59,6 @@ export const cases: StoredCase[] = [
     title: "Sucesión Fernández",
     description: "Sucesión ab intestato con tres herederos.",
     owner: ana,
-    documentCount: 2,
     createdAt: "2026-11-12T11:30:00.000Z",
   }),
   createMockCase({
@@ -77,7 +67,6 @@ export const cases: StoredCase[] = [
     description: "Divorcio de común acuerdo con convenio regulador.",
     owner: bruno,
     collaborators: [ana],
-    documentCount: 4,
     createdAt: "2026-11-13T09:15:00.000Z",
   }),
   createMockCase({
@@ -91,7 +80,6 @@ export const cases: StoredCase[] = [
     title: "Alimentos Martínez",
     owner: bruno,
     collaborators: [ana, carla],
-    documentCount: 1,
     createdAt: "2026-11-17T16:45:00.000Z",
   }),
   createMockCase({
@@ -100,7 +88,6 @@ export const cases: StoredCase[] = [
     description: "Reclamo a la ART por accidente en el lugar de trabajo.",
     owner: ana,
     collaborators: [carla],
-    documentCount: 5,
     createdAt: "2026-11-18T10:20:00.000Z",
   }),
   createMockCase({
@@ -108,7 +95,6 @@ export const cases: StoredCase[] = [
     title: "Cobro de pesos Inmobiliaria Norte",
     status: "archivado",
     owner: ana,
-    documentCount: 2,
     createdAt: "2026-11-19T12:00:00.000Z",
   }),
   createMockCase({
@@ -122,7 +108,6 @@ export const cases: StoredCase[] = [
     id: "ca5e0000-0000-4000-8000-000000000009",
     title: "Despido Herrera c/ Logística Oeste",
     owner: ana,
-    documentCount: 1,
     createdAt: "2026-11-23T13:10:00.000Z",
   }),
   createMockCase({
@@ -138,7 +123,6 @@ export const cases: StoredCase[] = [
     status: "archivado",
     owner: carla,
     collaborators: [ana],
-    documentCount: 3,
     createdAt: "2026-11-25T11:00:00.000Z",
   }),
   // Casos ajenos: Ana no es miembro, nunca tienen que aparecer en su listado.
@@ -146,7 +130,6 @@ export const cases: StoredCase[] = [
     id: "ca5e0000-0000-4000-8000-000000000012",
     title: "Contrato Benítez (caso ajeno)",
     owner: bruno,
-    documentCount: 1,
     createdAt: "2026-11-26T10:00:00.000Z",
   }),
   createMockCase({
@@ -154,7 +137,6 @@ export const cases: StoredCase[] = [
     title: "Sucesión Acosta (caso ajeno)",
     owner: carla,
     collaborators: [bruno],
-    documentCount: 2,
     createdAt: "2026-11-27T10:00:00.000Z",
   }),
 ];
@@ -171,8 +153,17 @@ export function toCaseSummary(storedCase: StoredCase, myRole: CaseMemberRole): C
     status: storedCase.status,
     myRole,
     memberCount: storedCase.members.length,
-    documentCount: storedCase.documentCount,
+    documentCount: findCaseDocuments(storedCase.id).length,
     createdAt: storedCase.createdAt,
     updatedAt: storedCase.updatedAt,
+  };
+}
+
+export function toCaseDetail(storedCase: StoredCase, myRole: CaseMemberRole): CaseDetail {
+  return {
+    ...toCaseSummary(storedCase, myRole),
+    description: storedCase.description,
+    owner: storedCase.owner,
+    members: storedCase.members,
   };
 }
