@@ -17,7 +17,12 @@ type CaseDocumentsProps = {
 
 export default function CaseDocuments({ caseId }: CaseDocumentsProps) {
   const [page, setPage] = useState(1);
-  const { data, status, isRefreshing, retry } = useCaseDocuments(caseId, page);
+  const { data, status, isRefreshing, retry, reload } = useCaseDocuments(caseId, page);
+
+  function handleUploaded() {
+    setPage(1);
+    reload();
+  }
 
   function renderDocuments() {
     if (status === "loading") {
@@ -80,7 +85,7 @@ export default function CaseDocuments({ caseId }: CaseDocumentsProps) {
   return (
     <section className="rounded-3xl bg-white p-6 shadow-xl shadow-slate-900/5 md:p-8">
       <h2 className="mb-3 text-lg font-semibold text-primary">Documentos</h2>
-      <DocumentUpload />
+      <DocumentUpload caseId={caseId} onUploaded={handleUploaded} />
       {renderDocuments()}
     </section>
   );

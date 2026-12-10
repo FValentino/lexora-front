@@ -52,12 +52,16 @@ export function usePaginatedList<T>(path: string, query: QueryParams) {
     };
   }, [url, attempt]);
 
+  function reload() {
+    setAttempt((current) => current + 1);
+  }
+
   function retry() {
     setStatus("loading");
-    setAttempt((current) => current + 1);
+    reload();
   }
 
   const isRefreshing = status === "ready" && loadedUrl !== url;
 
-  return { data, status, isRefreshing, retry };
+  return { data, status, isRefreshing, retry, reload };
 }
