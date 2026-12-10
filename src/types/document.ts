@@ -12,3 +12,11 @@ export type CaseDocument = {
   uploadedBy: User;
   createdAt: string;
 };
+
+export type PresignedUpload = {
+  documentId: string;
+  uploadUrl: string;
+  storageKey: string;
+  expiresAt: string;
+  headers: Record<string, string>;
+};
