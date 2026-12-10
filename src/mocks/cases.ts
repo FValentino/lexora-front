@@ -23,7 +23,7 @@ export type StoredCase = {
 type MockCase = Pick<StoredCase, "id" | "title" | "createdAt"> &
   Partial<StoredCase> & { owner: User; collaborators?: User[] };
 
-function createMockCase({ owner, collaborators = [], ...data }: MockCase): StoredCase {
+export function createMockCase({ owner, collaborators = [], ...data }: MockCase): StoredCase {
   const toMember = (user: User, role: CaseMemberRole): CaseMember => ({
     userId: user.id,
     user,

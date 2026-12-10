@@ -44,3 +44,9 @@ export type CaseDetail = CaseSummary & {
   owner: User;
   members: CaseMember[];
 };
+
+export type CaseInput = {
+  title: string;
+  description: string;
+  status?: CaseStatus;
+};

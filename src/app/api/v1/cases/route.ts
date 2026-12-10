@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
-import { cases, findMyRole, toCaseSummary } from "@/mocks/cases";
+import { cases, createMockCase, findMyRole, toCaseDetail, toCaseSummary } from "@/mocks/cases";
+import { currentUser } from "@/mocks/caseUsers";
+import type { CaseInput } from "@/types/case";
 
 export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
@@ -23,4 +25,27 @@ export async function GET(request: Request) {
   const items = filtered.slice(start, start + limit);
 
   return NextResponse.json({ items, total, page, limit, totalPages: Math.ceil(total / limit) });
+}
+
+export async function POST(request: Request) {
+  const body: CaseInput = await request.json();
+
+  if (!body.title || body.title.length > 200) {
+    return NextResponse.json(
+      { error: { code: "VALIDATION_ERROR", message: "Invalid title" } },
+      { status: 422 }
+    );
+  }
+
+  const newCase = createMockCase({
+    id: crypto.randomUUID(),
+    title: body.title,
+    description: body.description || null,
+    owner: currentUser,
+    createdAt: new Date().toISOString(),
+  });
+
+  cases.unshift(newCase);
+
+  return NextResponse.json(toCaseDetail(newCase, "owner"), { status: 201 });
 }
