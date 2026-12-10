@@ -1,9 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import { DocumentListSkeleton } from "@/components/CaseSkeletons";
 import Pagination from "@/components/Pagination";
 import Button from "@/components/ui/Button";
 import EmptyState from "@/components/ui/EmptyState";
+import RefreshArea from "@/components/ui/RefreshArea";
 import { AlertIcon, DocumentIcon } from "@/components/icons";
 import { useCaseDocuments } from "@/hooks/useCaseDocuments";
 import { formatDate, formatFileSize } from "@/lib/format";
@@ -14,11 +16,11 @@ type CaseDocumentsProps = {
 
 export default function CaseDocuments({ caseId }: CaseDocumentsProps) {
   const [page, setPage] = useState(1);
-  const { data, status, retry } = useCaseDocuments(caseId, page);
+  const { data, status, isRefreshing, retry } = useCaseDocuments(caseId, page);
 
   function renderDocuments() {
     if (status === "loading") {
-      return <p role="status">Cargando documentos...</p>;
+      return <DocumentListSkeleton />;
     }
 
     if (status === "error" || !data) {
@@ -45,22 +47,24 @@ export default function CaseDocuments({ caseId }: CaseDocumentsProps) {
 
     return (
       <>
-        <ul className="divide-y divide-slate-200">
-          {data.items.map((document) => (
-            <li key={document.id} className="flex items-center gap-4 py-4">
-              <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary-light text-primary">
-                <DocumentIcon className="size-5" />
-              </div>
-              <div className="min-w-0">
-                <p className="break-words font-medium text-slate-900">{document.fileName}</p>
-                <p className="text-sm text-slate-500">
-                  {formatFileSize(document.sizeBytes)} · Subido por {document.uploadedBy.fullName} el{" "}
-                  <time dateTime={document.createdAt}>{formatDate(document.createdAt)}</time>
-                </p>
-              </div>
-            </li>
-          ))}
-        </ul>
+        <RefreshArea isRefreshing={isRefreshing}>
+          <ul className="divide-y divide-slate-200">
+            {data.items.map((document) => (
+              <li key={document.id} className="flex items-center gap-4 py-4">
+                <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary-light text-primary">
+                  <DocumentIcon className="size-5" />
+                </div>
+                <div className="min-w-0">
+                  <p className="break-words font-medium text-slate-900">{document.fileName}</p>
+                  <p className="text-sm text-slate-500">
+                    {formatFileSize(document.sizeBytes)} · Subido por {document.uploadedBy.fullName} el{" "}
+                    <time dateTime={document.createdAt}>{formatDate(document.createdAt)}</time>
+                  </p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </RefreshArea>
         <Pagination
           page={data.page}
           totalPages={data.totalPages}

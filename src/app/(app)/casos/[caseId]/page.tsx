@@ -8,6 +8,7 @@ import Button from "@/components/ui/Button";
 import EmptyState from "@/components/ui/EmptyState";
 import { AlertIcon, FolderIcon } from "@/components/icons";
 import { useCase } from "@/hooks/useCase";
+import { CaseInfoSkeleton } from "@/components/CaseSkeletons";
 
 export default function CaseDetailPage() {
   const { caseId } = useParams<{ caseId: string }>();
@@ -15,7 +16,7 @@ export default function CaseDetailPage() {
 
   function renderCase() {
     if (status === "loading") {
-      return <p role="status">Cargando caso...</p>;
+      return <CaseInfoSkeleton />;
     }
 
     if (status === "not-found") {

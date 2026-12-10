@@ -2,15 +2,17 @@
 
 import { useState } from "react";
 import CaseCard from "@/components/CaseCard";
+import { CaseListSkeleton } from "@/components/CaseSkeletons";
 import Pagination from "@/components/Pagination";
 import Button from "@/components/ui/Button";
 import EmptyState from "@/components/ui/EmptyState";
+import RefreshArea from "@/components/ui/RefreshArea";
 import { AlertIcon, FolderIcon } from "@/components/icons";
 import { useCases } from "@/hooks/useCases";
 
 export default function CaseList() {
   const [page, setPage] = useState(1);
-  const { data, status, retry } = useCases({ page });
+  const { data, status, isRefreshing, retry } = useCases({ page });
 
   function handlePageChange(nextPage: number) {
     setPage(nextPage);
@@ -18,7 +20,7 @@ export default function CaseList() {
   }
 
   if (status === "loading") {
-    return <p role="status">Cargando casos...</p>;
+    return <CaseListSkeleton />;
   }
 
   if (status === "error" || !data) {
@@ -48,13 +50,15 @@ export default function CaseList() {
       <p className="mb-3 text-sm text-slate-500" aria-live="polite">
         {data.total} {data.total === 1 ? "caso" : "casos"}
       </p>
-      <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {data.items.map((caseSummary) => (
-          <li key={caseSummary.id}>
-            <CaseCard caseSummary={caseSummary} />
-          </li>
-        ))}
-      </ul>
+      <RefreshArea isRefreshing={isRefreshing}>
+        <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {data.items.map((caseSummary) => (
+            <li key={caseSummary.id}>
+              <CaseCard caseSummary={caseSummary} />
+            </li>
+          ))}
+        </ul>
+      </RefreshArea>
       <Pagination
         page={data.page}
         totalPages={data.totalPages}
