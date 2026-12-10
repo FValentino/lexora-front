@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { DocumentListSkeleton } from "@/components/CaseSkeletons";
+import DocumentUpload from "@/components/DocumentUpload";
 import Pagination from "@/components/Pagination";
 import Button from "@/components/ui/Button";
 import EmptyState from "@/components/ui/EmptyState";
@@ -79,6 +80,7 @@ export default function CaseDocuments({ caseId }: CaseDocumentsProps) {
   return (
     <section className="rounded-3xl bg-white p-6 shadow-xl shadow-slate-900/5 md:p-8">
       <h2 className="mb-3 text-lg font-semibold text-primary">Documentos</h2>
+      <DocumentUpload />
       {renderDocuments()}
     </section>
   );
