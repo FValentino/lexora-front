@@ -9,6 +9,7 @@ export function usePaginatedList<T>(path: string, query: QueryParams) {
   const [data, setData] = useState<PaginatedResponse<T> | null>(null);
   const [status, setStatus] = useState<ListStatus>("loading");
   const [attempt, setAttempt] = useState(0);
+  const [loadedUrl, setLoadedUrl] = useState("");
 
   const params = new URLSearchParams();
 
@@ -37,6 +38,7 @@ export function usePaginatedList<T>(path: string, query: QueryParams) {
         if (ignore) return;
 
         setData(body);
+        setLoadedUrl(url);
         setStatus("ready");
       } catch {
         if (!ignore) setStatus("error");
@@ -55,5 +57,7 @@ export function usePaginatedList<T>(path: string, query: QueryParams) {
     setAttempt((current) => current + 1);
   }
 
-  return { data, status, retry };
+  const isRefreshing = status === "ready" && loadedUrl !== url;
+
+  return { data, status, isRefreshing, retry };
 }
