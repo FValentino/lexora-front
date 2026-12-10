@@ -1,5 +1,6 @@
 import { formatDate } from "@/lib/format";
-import { CASE_ROLE_LABELS, CASE_STATUS_LABELS, type CaseDetail } from "@/types/case";
+import CaseRoleBadge from "@/components/CaseRoleBadge";
+import { CASE_STATUS_LABELS, type CaseDetail } from "@/types/case";
 
 type CaseInfoProps = {
   caseDetail: CaseDetail;
@@ -18,7 +19,7 @@ export default function CaseInfo({ caseDetail }: CaseInfoProps) {
   return (
     <section className="rounded-3xl bg-white p-6 shadow-xl shadow-slate-900/5 md:p-8">
       <div className="mb-3 flex flex-wrap items-center gap-2 text-xs font-medium">
-        <span className="rounded-full bg-primary-light px-2.5 py-1 text-primary">{CASE_ROLE_LABELS[myRole]}</span>
+        <CaseRoleBadge role={myRole} />
         <span className="rounded-full bg-slate-100 px-2.5 py-1 text-slate-600">{CASE_STATUS_LABELS[status]}</span>
       </div>
       <h1 className="text-2xl font-bold md:text-3xl">{title}</h1>
