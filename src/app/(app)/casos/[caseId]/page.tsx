@@ -1,0 +1,25 @@
+"use client";
+
+import { useParams } from "next/navigation";
+import CaseDocuments from "@/components/CaseDocuments";
+import CaseInfo from "@/components/CaseInfo";
+import CaseLoader from "@/components/CaseLoader";
+import BackLink from "@/components/ui/BackLink";
+
+export default function CaseDetailPage() {
+  const { caseId } = useParams<{ caseId: string }>();
+
+  return (
+    <>
+      <BackLink href="/casos">Volver a casos</BackLink>
+      <CaseLoader caseId={caseId}>
+        {(caseDetail) => (
+          <div className="flex flex-col gap-6">
+            <CaseInfo caseDetail={caseDetail} />
+            <CaseDocuments caseId={caseDetail.id} />
+          </div>
+        )}
+      </CaseLoader>
+    </>
+  );
+}
