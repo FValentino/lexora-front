@@ -16,7 +16,7 @@ export default function CaseDetailPage() {
         {(caseDetail) => (
           <div className="flex flex-col gap-6">
             <CaseInfo caseDetail={caseDetail} />
-            <CaseDocuments caseId={caseDetail.id} />
+            <CaseDocuments caseId={caseDetail.id} myRole={caseDetail.myRole} />
           </div>
         )}
       </CaseLoader>

@@ -10,18 +10,37 @@ import EmptyState from "@/components/ui/EmptyState";
 import RefreshArea from "@/components/ui/RefreshArea";
 import { AlertIcon, DocumentIcon } from "@/components/icons";
 import { useCaseDocuments } from "@/hooks/useCaseDocuments";
+import { useCurrentUser } from "@/hooks/useCurrentUser";
+import type { CaseMemberRole } from "@/types/case";
+import type { CaseDocument } from "@/types/document";
 
 type CaseDocumentsProps = {
   caseId: string;
+  myRole: CaseMemberRole;
 };
 
-export default function CaseDocuments({ caseId }: CaseDocumentsProps) {
+export default function CaseDocuments({ caseId, myRole }: CaseDocumentsProps) {
   const [page, setPage] = useState(1);
   const { data, status, isRefreshing, retry, reload } = useCaseDocuments(caseId, page);
+  const currentUser = useCurrentUser();
 
   function handleUploaded() {
     setPage(1);
     reload();
+  }
+
+  function canDelete(document: CaseDocument) {
+    return myRole === "owner" || document.uploadedBy.id === currentUser?.id;
+  }
+
+  function handleDeleted() {
+    const wasLastOnPage = data?.items.length === 1 && page > 1;
+
+    if (wasLastOnPage) {
+      setPage(page - 1);
+    } else {
+      reload();
+    }
   }
 
   function renderDocuments() {
@@ -56,7 +75,12 @@ export default function CaseDocuments({ caseId }: CaseDocumentsProps) {
         <RefreshArea isRefreshing={isRefreshing}>
           <ul className="divide-y divide-slate-200">
             {data.items.map((document) => (
-              <DocumentRow key={document.id} document={document} />
+              <DocumentRow
+                key={document.id}
+                document={document}
+                canDelete={canDelete(document)}
+                onDeleted={handleDeleted}
+              />
             ))}
           </ul>
         </RefreshArea>
