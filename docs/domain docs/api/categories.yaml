@@ -1,0 +1,158 @@
+collection:
+  get:
+    tags: [Categories]
+    summary: Listar categorías
+    description: |
+      Devuelve el árbol de categorías completo. Las categorías son jerárquicas
+      (rama de derecho, trámite, tipo de escrito) con una profundidad máxima
+      de 3 niveles. Ver RF-23 y CU-08.
+    operationId: listCategories
+    parameters:
+      - name: parentId
+        in: query
+        description: Filtra los hijos directos de una categoría
+        schema:
+          type: string
+          format: uuid
+      - name: tree
+        in: query
+        description: Si es `true`, devuelve el árbol anidado en lugar de una lista plana
+        schema:
+          type: boolean
+          default: false
+    responses:
+      '200':
+        description: Lista plana de categorías
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [items]
+              properties:
+                items:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/Category'
+      '401':
+        $ref: './openapi.yaml#/components/responses/Unauthenticated'
+  post:
+    tags: [Categories]
+    summary: Crear categoría
+    description: |
+      Crea una categoría. La profundidad máxima es de 3 niveles; intentar crear
+      un cuarto nivel devuelve 422. Ver RF-23 y RN de profundidad.
+    operationId: createCategory
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/CategoryCreate'
+    responses:
+      '201':
+        description: Categoría creada
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Category'
+      '401':
+        $ref: './openapi.yaml#/components/responses/Unauthenticated'
+      '409':
+        $ref: './openapi.yaml#/components/responses/Conflict'
+      '422':
+        description: |
+          Datos inválidos, o se intentó superar la profundidad máxima de 3 niveles
+        content:
+          application/json:
+            schema:
+              $ref: './openapi.yaml#/components/schemas/Error'
+            example:
+              error:
+                code: MAX_DEPTH_EXCEEDED
+                message: Categories cannot exceed 3 levels of depth
+
+item:
+  patch:
+    tags: [Categories]
+    summary: Editar categoría
+    description: Actualiza el nombre o el orden de una categoría.
+    operationId: updateCategory
+    parameters:
+      - $ref: './openapi.yaml#/components/parameters/CategoryIdParam'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              name:
+                type: string
+                minLength: 1
+              position:
+                type: integer
+                minimum: 0
+    responses:
+      '200':
+        description: Categoría actualizada
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Category'
+      '401':
+        $ref: './openapi.yaml#/components/responses/Unauthenticated'
+      '404':
+        $ref: './openapi.yaml#/components/responses/NotFound'
+      '409':
+        description: Ya existe una categoría hermana con el mismo nombre
+        content:
+          application/json:
+            schema:
+              $ref: './openapi.yaml#/components/schemas/Error'
+
+components:
+  schemas:
+    Category:
+      type: object
+      required: [id, name, slug, level, position, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          examples: [Familia]
+        slug:
+          type: string
+          examples: [familia]
+        parentId:
+          type: [string, 'null']
+          format: uuid
+          description: Categoría padre. `null` para las categorías raíz.
+        level:
+          type: integer
+          minimum: 1
+          maximum: 3
+          description: Nivel de profundidad (1 = raíz)
+        position:
+          type: integer
+          description: Orden entre categorías hermanas
+        createdAt:
+          type: string
+          format: date-time
+    CategoryCreate:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          examples: [Divorcio]
+        parentId:
+          type: [string, 'null']
+          format: uuid
+          description: Categoría padre. Omitir o `null` para crear una raíz.
+        position:
+          type: integer
+          minimum: 0
+          default: 0

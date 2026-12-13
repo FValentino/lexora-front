@@ -1,0 +1,218 @@
+explain:
+  post:
+    tags: [AI]
+    summary: Explicar un modelo (Nivel 1)
+    description: |
+      Explica un modelo de escrito en lenguaje llano: para qué sirve, cuándo se
+      usa, qué requisitos exige. Las respuestas se construyen **únicamente** a
+      partir del contenido del modelo y sus fuentes asociadas.
+
+      **Contrato de citas:** toda afirmación relevante debe referenciar una
+      fuente accesible. La API valida que cada cita corresponda a una fuente
+      real del modelo antes de devolverla. Si no hay evidencia suficiente, el
+      asistente responde con una negativa explícita en lugar de inventar.
+      Ver RF-26, RF-29 a RF-31 y ADR-006.
+
+      **Privacidad:** solo se envían al proveedor de IA el contenido del modelo
+      y sus fuentes públicas. **Nunca documentos de casos.** Ver ADR-006.
+    operationId: explainModel
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [modelId, question]
+            properties:
+              modelId:
+                type: string
+                format: uuid
+              question:
+                type: string
+                minLength: 1
+                maxLength: 1000
+              conversationId:
+                type: [string, 'null']
+                format: uuid
+                description: Encadena la pregunta con una conversación previa
+    responses:
+      '200':
+        description: Respuesta del asistente
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AiAnswer'
+      '401':
+        $ref: './openapi.yaml#/components/responses/Unauthenticated'
+      '404':
+        $ref: './openapi.yaml#/components/responses/NotFound'
+      '422':
+        $ref: './openapi.yaml#/components/responses/ValidationError'
+      '429':
+        $ref: './openapi.yaml#/components/responses/RateLimited'
+
+adapt:
+  post:
+    tags: [AI]
+    summary: Adaptar un modelo a un caso (Nivel 2)
+    description: |
+      Genera un borrador del modelo adaptado a las instrucciones del usuario y
+      a la jurisdicción del modelo. Los cambios se señalan de forma visible y la
+      respuesta incluye un aviso de revisión profesional obligatorio.
+
+      El resultado es **orientativo**: el abogado debe revisarlo antes de usarlo.
+      Ver RF-27 y ADR-006.
+    operationId: adaptModel
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [modelId, instructions]
+            properties:
+              modelId:
+                type: string
+                format: uuid
+              instructions:
+                type: string
+                minLength: 1
+                maxLength: 2000
+                description: Indicaciones sobre cómo adaptar el modelo
+                examples: ['Adaptar para un divorcio con hijos menores en Corrientes']
+              conversationId:
+                type: [string, 'null']
+                format: uuid
+    responses:
+      '200':
+        description: Borrador adaptado
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/AiAnswer'
+                - type: object
+                  required: [draft, changes]
+                  properties:
+                    draft:
+                      type: string
+                      description: Borrador del escrito adaptado, en Markdown
+                    changes:
+                      type: array
+                      description: Cambios introducidos respecto del modelo original
+                      items:
+                        type: object
+                        required: [type, description]
+                        properties:
+                          type:
+                            type: string
+                            enum: [added, modified, removed]
+                            description: Tipo de cambio
+                          description:
+                            type: string
+                            description: Descripción del cambio
+                    disclaimer:
+                      type: string
+                      description: Aviso de revisión profesional obligatorio
+      '401':
+        $ref: './openapi.yaml#/components/responses/Unauthenticated'
+      '404':
+        $ref: './openapi.yaml#/components/responses/NotFound'
+      '422':
+        $ref: './openapi.yaml#/components/responses/ValidationError'
+      '429':
+        $ref: './openapi.yaml#/components/responses/RateLimited'
+
+ask:
+  post:
+    tags: [AI]
+    summary: Consulta libre sobre la biblioteca (Nivel 3, opcional)
+    description: |
+      Consulta en lenguaje natural sobre el conjunto de modelos **visibles para
+      el usuario**. La recuperación respeta la visibilidad: nunca devuelve
+      contenido privado de otro usuario.
+
+      Toda respuesta cita las fuentes consultadas o declara explícitamente que
+      no hay evidencia suficiente. Ver RF-28.
+
+      Esta funcionalidad es opcional. Si no se implementa, la ruta puede no
+      existir.
+    operationId: askLibrary
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [question]
+            properties:
+              question:
+                type: string
+                minLength: 1
+                maxLength: 1000
+              categoryId:
+                type: [string, 'null']
+                format: uuid
+                description: Restringe la búsqueda a una categoría
+              conversationId:
+                type: [string, 'null']
+                format: uuid
+    responses:
+      '200':
+        description: Respuesta del asistente con fuentes
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AiAnswer'
+      '401':
+        $ref: './openapi.yaml#/components/responses/Unauthenticated'
+      '422':
+        $ref: './openapi.yaml#/components/responses/ValidationError'
+      '429':
+        $ref: './openapi.yaml#/components/responses/RateLimited'
+
+components:
+  schemas:
+    AiAnswer:
+      type: object
+      required: [answer, citations, insufficientEvidence, conversationId, interactionId]
+      properties:
+        answer:
+          type: string
+          description: Respuesta del asistente en Markdown
+        citations:
+          type: array
+          description: |
+            Fuentes referenciadas por la respuesta. Cada cita fue validada
+            contra una fuente real y accesible del modelo.
+          items:
+            $ref: '#/components/schemas/Citation'
+        insufficientEvidence:
+          type: boolean
+          description: |
+            `true` cuando el asistente no encontró evidencia suficiente y
+            responde con una negativa explícita. En ese caso `answer` explica
+            por qué no puede responder.
+        conversationId:
+          type: string
+          format: uuid
+        interactionId:
+          type: string
+          format: uuid
+          description: Identificador del registro de uso (RNF-12)
+    Citation:
+      type: object
+      required: [sourceId, title, url]
+      properties:
+        sourceId:
+          type: string
+          format: uuid
+        title:
+          type: string
+        url:
+          type: string
+          format: uri
+        reference:
+          type: [string, 'null']
+          description: Referencia normativa concreta
+          examples: ['Art. 437 CCyCN']

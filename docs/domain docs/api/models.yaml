@@ -1,0 +1,419 @@
+collection:
+  get:
+    tags: [Models]
+    summary: Listar y buscar modelos
+    description: |
+      Devuelve los modelos visibles para el usuario autenticado, con paginación,
+      filtros y búsqueda por texto.
+
+      **Visibilidad:** devuelve los modelos `institution` más los modelos `private`
+      creados por el usuario. Nunca devuelve modelos privados de otros usuarios.
+      Ver RF-05, RF-06, RF-07 y ADR-003.
+
+      **Búsqueda:** el parámetro `q` usa full-text search con configuración en
+      español. Tolera acentos y variantes. Se ordena por relevancia cuando `q`
+      está presente. Las búsquedas sin resultados se registran. Ver RF-06, RF-25.
+    operationId: listModels
+    parameters:
+      - $ref: './openapi.yaml#/components/parameters/PageParam'
+      - $ref: './openapi.yaml#/components/parameters/LimitParam'
+      - name: q
+        in: query
+        description: Texto de búsqueda (full-text en español)
+        schema:
+          type: string
+        example: divorcio mutuo acuerdo
+      - name: categoryId
+        in: query
+        description: Filtra por categoría. Incluye las subcategorías descendientes.
+        schema:
+          type: string
+          format: uuid
+      - name: jurisdictionId
+        in: query
+        description: Filtra por jurisdicción
+        schema:
+          type: string
+          format: uuid
+      - name: reviewStatus
+        in: query
+        description: Filtra por estado de revisión
+        schema:
+          $ref: './openapi.yaml#/components/schemas/ReviewStatus'
+      - name: visibility
+        in: query
+        description: |
+          Filtra por visibilidad. Un usuario solo ve sus propios `private`;
+          pedir `private` devuelve únicamente los propios.
+        schema:
+          $ref: './openapi.yaml#/components/schemas/Visibility'
+      - name: sort
+        in: query
+        description: |
+          Orden del resultado. Con `q` presente, el valor por defecto es
+          `relevance`. Sin `q`, es `updatedAt`.
+        schema:
+          type: string
+          enum: [relevance, updatedAt, createdAt, title]
+    responses:
+      '200':
+        description: Lista paginada de modelos
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: './openapi.yaml#/components/schemas/Pagination'
+                - type: object
+                  required: [items]
+                  properties:
+                    items:
+                      type: array
+                      items:
+                        $ref: '#/components/schemas/ModelSummary'
+      '401':
+        $ref: './openapi.yaml#/components/responses/Unauthenticated'
+      '422':
+        $ref: './openapi.yaml#/components/responses/ValidationError'
+  post:
+    tags: [Models]
+    summary: Crear modelo
+    description: |
+      Crea un modelo de escrito. El creador queda como responsable.
+      El contenido se envía en Markdown. Ver RF-09 y CU-05.
+    operationId: createModel
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ModelCreate'
+    responses:
+      '201':
+        description: Modelo creado
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Model'
+      '401':
+        $ref: './openapi.yaml#/components/responses/Unauthenticated'
+      '422':
+        $ref: './openapi.yaml#/components/responses/ValidationError'
+
+item:
+  get:
+    tags: [Models]
+    summary: Obtener un modelo
+    description: |
+      Devuelve el detalle completo del modelo, incluyendo requisitos,
+      documentación, fuentes asociadas y estado de revisión.
+
+      Si el modelo es `private` y el usuario no es su creador, responde **404**
+      (no 403), para no revelar su existencia. Ver RF-08 y ADR-004.
+    operationId: getModel
+    parameters:
+      - $ref: './openapi.yaml#/components/parameters/ModelIdParam'
+    responses:
+      '200':
+        description: Detalle del modelo
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Model'
+      '401':
+        $ref: './openapi.yaml#/components/responses/Unauthenticated'
+      '404':
+        $ref: './openapi.yaml#/components/responses/NotFound'
+  patch:
+    tags: [Models]
+    summary: Editar un modelo
+    description: |
+      Actualiza un modelo existente. Solo el creador o un administrador
+      pueden editarlo. Ver RF-10.
+    operationId: updateModel
+    parameters:
+      - $ref: './openapi.yaml#/components/parameters/ModelIdParam'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ModelUpdate'
+    responses:
+      '200':
+        description: Modelo actualizado
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Model'
+      '401':
+        $ref: './openapi.yaml#/components/responses/Unauthenticated'
+      '403':
+        $ref: './openapi.yaml#/components/responses/Forbidden'
+      '404':
+        $ref: './openapi.yaml#/components/responses/NotFound'
+      '422':
+        $ref: './openapi.yaml#/components/responses/ValidationError'
+  delete:
+    tags: [Models]
+    summary: Eliminar un modelo
+    description: |
+      Elimina un modelo. Solo el creador o un administrador.
+      La operación es lógica: el registro se conserva para trazabilidad.
+    operationId: deleteModel
+    parameters:
+      - $ref: './openapi.yaml#/components/parameters/ModelIdParam'
+    responses:
+      '204':
+        description: Modelo eliminado
+      '401':
+        $ref: './openapi.yaml#/components/responses/Unauthenticated'
+      '403':
+        $ref: './openapi.yaml#/components/responses/Forbidden'
+      '404':
+        $ref: './openapi.yaml#/components/responses/NotFound'
+
+visibility:
+  patch:
+    tags: [Models]
+    summary: Cambiar la visibilidad
+    description: |
+      Cambia la visibilidad entre `institution` y `private`.
+      Solo el creador o un administrador. Ver RF-11 y ADR-003.
+    operationId: updateModelVisibility
+    parameters:
+      - $ref: './openapi.yaml#/components/parameters/ModelIdParam'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [visibility]
+            properties:
+              visibility:
+                $ref: './openapi.yaml#/components/schemas/Visibility'
+    responses:
+      '200':
+        description: Visibilidad actualizada
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Model'
+      '401':
+        $ref: './openapi.yaml#/components/responses/Unauthenticated'
+      '403':
+        $ref: './openapi.yaml#/components/responses/Forbidden'
+      '404':
+        $ref: './openapi.yaml#/components/responses/NotFound'
+
+review:
+  patch:
+    tags: [Models]
+    summary: Marcar como revisado
+    description: |
+      Marca el modelo como revisado, registrando la fecha y el responsable.
+      Una operación posterior lo marca como `requiere_actualizacion`.
+      Ver RF-24 y RN-04.
+    operationId: reviewModel
+    parameters:
+      - $ref: './openapi.yaml#/components/parameters/ModelIdParam'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [reviewStatus]
+            properties:
+              reviewStatus:
+                $ref: './openapi.yaml#/components/schemas/ReviewStatus'
+              note:
+                type: string
+                description: Nota opcional sobre la revisión
+    responses:
+      '200':
+        description: Estado de revisión actualizado
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Model'
+      '401':
+        $ref: './openapi.yaml#/components/responses/Unauthenticated'
+      '403':
+        $ref: './openapi.yaml#/components/responses/Forbidden'
+      '404':
+        $ref: './openapi.yaml#/components/responses/NotFound'
+
+sources:
+  get:
+    tags: [Models]
+    summary: Listar las fuentes de un modelo
+    description: Devuelve las fuentes asociadas al modelo. Ver RF-14.
+    operationId: listModelSources
+    parameters:
+      - $ref: './openapi.yaml#/components/parameters/ModelIdParam'
+    responses:
+      '200':
+        description: Fuentes del modelo
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [items]
+              properties:
+                items:
+                  type: array
+                  items:
+                    $ref: './sources.yaml#/components/schemas/Source'
+      '401':
+        $ref: './openapi.yaml#/components/responses/Unauthenticated'
+      '404':
+        $ref: './openapi.yaml#/components/responses/NotFound'
+  post:
+    tags: [Models]
+    summary: Asociar una fuente al modelo
+    description: |
+      Asocia una fuente existente al modelo. La misma fuente puede estar
+      asociada a varios modelos. Ver RF-14.
+    operationId: attachModelSource
+    parameters:
+      - $ref: './openapi.yaml#/components/parameters/ModelIdParam'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [sourceId]
+            properties:
+              sourceId:
+                type: string
+                format: uuid
+    responses:
+      '201':
+        description: Fuente asociada
+        content:
+          application/json:
+            schema:
+              $ref: './sources.yaml#/components/schemas/Source'
+      '401':
+        $ref: './openapi.yaml#/components/responses/Unauthenticated'
+      '404':
+        $ref: './openapi.yaml#/components/responses/NotFound'
+      '409':
+        description: La fuente ya está asociada al modelo
+        content:
+          application/json:
+            schema:
+              $ref: './openapi.yaml#/components/schemas/Error'
+
+components:
+  schemas:
+    ModelSummary:
+      type: object
+      description: Representación compacta para listados
+      required: [id, title, visibility, reviewStatus, category, jurisdiction, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        description:
+          type: [string, 'null']
+          description: Resumen breve del modelo
+        visibility:
+          $ref: './openapi.yaml#/components/schemas/Visibility'
+        reviewStatus:
+          $ref: './openapi.yaml#/components/schemas/ReviewStatus'
+        lastReviewedAt:
+          type: [string, 'null']
+          format: date-time
+        category:
+          $ref: './categories.yaml#/components/schemas/Category'
+        jurisdiction:
+          $ref: './jurisdictions.yaml#/components/schemas/Jurisdiction'
+        sourceCount:
+          type: integer
+        updatedAt:
+          type: string
+          format: date-time
+    Model:
+      allOf:
+        - $ref: '#/components/schemas/ModelSummary'
+        - type: object
+          required: [content, requirements, createdBy, createdAt]
+          properties:
+            content:
+              type: string
+              description: Contenido del escrito en Markdown
+            requirements:
+              type: [string, 'null']
+              description: Requisitos y documentación necesaria (Markdown)
+            createdBy:
+              $ref: './users.yaml#/components/schemas/User'
+            lastReviewedBy:
+              oneOf:
+                - $ref: './users.yaml#/components/schemas/User'
+                - type: 'null'
+            sources:
+              type: array
+              items:
+                $ref: './sources.yaml#/components/schemas/Source'
+            createdAt:
+              type: string
+              format: date-time
+    ModelCreate:
+      type: object
+      required: [title, content, categoryId, jurisdictionId]
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description:
+          type: string
+          maxLength: 500
+        content:
+          type: string
+          description: Contenido en Markdown
+          minLength: 1
+        requirements:
+          type: string
+          description: Requisitos y documentación (Markdown)
+        categoryId:
+          type: string
+          format: uuid
+        jurisdictionId:
+          type: string
+          format: uuid
+        visibility:
+          $ref: './openapi.yaml#/components/schemas/Visibility'
+          default: institution
+        sourceIds:
+          type: array
+          description: Fuentes a asociar en la creación
+          items:
+            type: string
+            format: uuid
+    ModelUpdate:
+      type: object
+      description: Todos los campos son opcionales; solo se aplican los enviados
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description:
+          type: string
+          maxLength: 500
+        content:
+          type: string
+        requirements:
+          type: string
+        categoryId:
+          type: string
+          format: uuid
+        jurisdictionId:
+          type: string
+          format: uuid

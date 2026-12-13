@@ -1,0 +1,65 @@
+searchLogs:
+  get:
+    tags: [Admin]
+    summary: Consultar el registro de búsquedas sin resultados
+    description: |
+      Devuelve las búsquedas que no arrojaron resultados, para orientar la cura
+      del contenido y detectar vacíos en la biblioteca. **Solo administrador.**
+      Ver RF-25 y RNF-12.
+    operationId: listSearchLogs
+    parameters:
+      - $ref: './openapi.yaml#/components/parameters/PageParam'
+      - $ref: './openapi.yaml#/components/parameters/LimitParam'
+      - name: from
+        in: query
+        description: Filtra desde una fecha (inclusive)
+        schema:
+          type: string
+          format: date-time
+      - name: to
+        in: query
+        description: Filtra hasta una fecha (inclusive)
+        schema:
+          type: string
+          format: date-time
+    responses:
+      '200':
+        description: Lista paginada de búsquedas sin resultados
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: './openapi.yaml#/components/schemas/Pagination'
+                - type: object
+                  required: [items]
+                  properties:
+                    items:
+                      type: array
+                      items:
+                        $ref: '#/components/schemas/SearchLog'
+      '401':
+        $ref: './openapi.yaml#/components/responses/Unauthenticated'
+      '403':
+        $ref: './openapi.yaml#/components/responses/Forbidden'
+
+components:
+  schemas:
+    SearchLog:
+      type: object
+      required: [id, query, resultCount, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        query:
+          type: string
+          examples: ['usucapión']
+        resultCount:
+          type: integer
+          description: Cantidad de resultados devueltos (0 para los registrados aquí)
+        userId:
+          type: [string, 'null']
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
