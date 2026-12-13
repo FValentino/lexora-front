@@ -1,11 +1,29 @@
 import type { PresignedUpload } from "@/types/document";
 
-export class UploadError extends Error {}
+export class UploadError extends Error {
+  canRetry: boolean;
+
+  constructor(message: string, canRetry = true) {
+    super(message);
+    this.canRetry = canRetry;
+  }
+}
+
+export class ConfirmError extends UploadError {
+  documentId: string;
+
+  constructor(documentId: string) {
+    super("El archivo se subió, pero no se pudo confirmar. Reintentá para confirmarlo sin volver a subirlo.");
+    this.documentId = documentId;
+  }
+}
 
 export type UploadOptions = {
   signal: AbortSignal;
   onProgress: (percentage: number) => void;
 };
+
+const CONNECTION_ERROR = "No se pudo conectar con el servidor. Revisá tu conexión e intentá de nuevo.";
 
 const PRESIGN_ERRORS: Record<number, string> = {
   401: "Tu sesión venció. Volvé a iniciar sesión.",
@@ -14,21 +32,31 @@ const PRESIGN_ERRORS: Record<number, string> = {
 };
 
 async function requestUploadUrl(caseId: string, file: File, signal: AbortSignal): Promise<PresignedUpload> {
-  const response = await fetch("/api/v1/documents/presign-upload", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    credentials: "include",
-    signal,
-    body: JSON.stringify({
-      caseId,
-      fileName: file.name,
-      contentType: file.type,
-      sizeBytes: file.size,
-    }),
-  });
+  let response: Response;
+
+  try {
+    response = await fetch("/api/v1/documents/presign-upload", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      signal,
+      body: JSON.stringify({
+        caseId,
+        fileName: file.name,
+        contentType: file.type,
+        sizeBytes: file.size,
+      }),
+    });
+  } catch {
+    throw new UploadError(CONNECTION_ERROR);
+  }
 
   if (!response.ok) {
-    throw new UploadError(PRESIGN_ERRORS[response.status] ?? "No se pudo iniciar la subida. Intentá de nuevo.");
+    const knownError = PRESIGN_ERRORS[response.status];
+
+    throw knownError
+      ? new UploadError(knownError, false)
+      : new UploadError("No se pudo iniciar la subida. Intentá de nuevo.");
   }
 
   return response.json();
@@ -69,16 +97,30 @@ function sendToStorage(
   });
 }
 
-async function confirmUpload(documentId: string): Promise<void> {
-  const response = await fetch(`/api/v1/documents/${documentId}`, {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json" },
-    credentials: "include",
-    body: JSON.stringify({ status: "disponible" }),
-  });
+export async function confirmUpload(documentId: string): Promise<void> {
+  let response: Response;
+
+  try {
+    response = await fetch(`/api/v1/documents/${documentId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({ status: "disponible" }),
+    });
+  } catch {
+    throw new ConfirmError(documentId);
+  }
+
+  if (response.status === 401) {
+    throw new UploadError("Tu sesión venció. Volvé a iniciar sesión.", false);
+  }
+
+  if (response.status === 404) {
+    throw new UploadError("El caso ya no existe o perdiste el acceso.", false);
+  }
 
   if (!response.ok) {
-    throw new UploadError("El archivo se subió, pero no se pudo confirmar. Intentá de nuevo.");
+    throw new ConfirmError(documentId);
   }
 }
 

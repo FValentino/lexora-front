@@ -7,7 +7,7 @@ import ProgressBar from "@/components/ui/ProgressBar";
 import { DocumentIcon } from "@/components/icons";
 import { ALLOWED_DOCUMENT_TYPES, MAX_DOCUMENT_SIZE, validateDocumentFile } from "@/lib/documentValidation";
 import { formatFileSize } from "@/lib/format";
-import { uploadDocument, UploadError } from "@/lib/uploadDocument";
+import { confirmUpload, ConfirmError, uploadDocument, UploadError } from "@/lib/uploadDocument";
 
 type DocumentUploadProps = {
   caseId: string;
@@ -17,12 +17,15 @@ type DocumentUploadProps = {
 export default function DocumentUpload({ caseId, onUploaded }: DocumentUploadProps) {
   const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [canRetry, setCanRetry] = useState(true);
+  const [pendingDocumentId, setPendingDocumentId] = useState<string | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
   const [wasCancelled, setWasCancelled] = useState(false);
   const [uploadedName, setUploadedName] = useState<string | null>(null);
   const controllerRef = useRef<AbortController | null>(null);
 
   const isUploading = progress !== null;
+  const hasFailed = error !== null || wasCancelled;
 
   useEffect(() => {
     if (!isUploading) return;
@@ -36,27 +39,37 @@ export default function DocumentUpload({ caseId, onUploaded }: DocumentUploadPro
     return () => window.removeEventListener("beforeunload", warnBeforeLeaving);
   }, [isUploading]);
 
+  function resetStatus() {
+    setError(null);
+    setCanRetry(true);
+    setPendingDocumentId(null);
+    setWasCancelled(false);
+  }
+
   function handleSelect(selectedFile: File) {
     const validationError = validateDocumentFile(selectedFile);
 
+    resetStatus();
     setError(validationError);
     setFile(validationError ? null : selectedFile);
-    setWasCancelled(false);
     setUploadedName(null);
   }
 
-  async function handleUpload() {
+  function handleRemove() {
+    resetStatus();
+    setFile(null);
+  }
+
+  async function runUpload(upload: (signal: AbortSignal) => Promise<void>) {
     if (!file) return;
 
     const controller = new AbortController();
 
     controllerRef.current = controller;
-    setError(null);
-    setWasCancelled(false);
-    setProgress(0);
+    resetStatus();
 
     try {
-      await uploadDocument(caseId, file, { signal: controller.signal, onProgress: setProgress });
+      await upload(controller.signal);
 
       setUploadedName(file.name);
       setFile(null);
@@ -66,20 +79,45 @@ export default function DocumentUpload({ caseId, onUploaded }: DocumentUploadPro
         setWasCancelled(true);
       } else if (uploadError instanceof UploadError) {
         setError(uploadError.message);
+        setCanRetry(uploadError.canRetry);
+        if (uploadError instanceof ConfirmError) setPendingDocumentId(uploadError.documentId);
       } else {
-        setError("No se pudo conectar con el servidor. Revisá tu conexión e intentá de nuevo.");
+        setError("Algo salió mal al subir el archivo. Intentá de nuevo.");
       }
     } finally {
       setProgress(null);
     }
   }
 
+  function handleUpload() {
+    if (!file) return;
+
+    setProgress(0);
+    runUpload((signal) => uploadDocument(caseId, file, { signal, onProgress: setProgress }));
+  }
+
+  function handleRetryConfirm() {
+    const documentId = pendingDocumentId;
+
+    if (!documentId) return;
+
+    setProgress(100);
+    runUpload(() => confirmUpload(documentId));
+  }
+
   function statusText() {
     if (progress === 100) return "Confirmando...";
     if (isUploading) return "Subiendo...";
+    if (pendingDocumentId) return "Subido, falta confirmar";
     if (wasCancelled) return "Subida cancelada";
     if (error) return "No se subió";
     return "Listo para subir";
+  }
+
+  function renderMainAction() {
+    if (isUploading || !canRetry) return null;
+    if (pendingDocumentId) return <Button onClick={handleRetryConfirm}>Reintentar confirmación</Button>;
+    return <Button onClick={handleUpload}>{hasFailed ? "Reintentar" : "Subir documento"}</Button>;
   }
 
   return (
@@ -107,13 +145,13 @@ export default function DocumentUpload({ caseId, onUploaded }: DocumentUploadPro
             <div className="flex shrink-0 items-center gap-2">
               <button
                 type="button"
-                onClick={isUploading ? () => controllerRef.current?.abort() : () => setFile(null)}
+                onClick={isUploading ? () => controllerRef.current?.abort() : handleRemove}
                 disabled={progress === 100}
                 className="rounded-full px-3 py-1.5 text-sm font-medium text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-mid disabled:pointer-events-none disabled:opacity-50"
               >
                 {isUploading ? "Cancelar" : "Quitar"}
               </button>
-              {!isUploading && <Button onClick={handleUpload}>Subir documento</Button>}
+              {renderMainAction()}
             </div>
           </div>
           {isUploading && <ProgressBar value={progress} label={`Progreso de ${file.name}`} />}
