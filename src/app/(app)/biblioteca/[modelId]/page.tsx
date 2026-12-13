@@ -34,11 +34,13 @@ export default function ModelDetailPage() {
   const [status, setStatus] = useState<LoadStatus>("loading");
 
   useEffect(() => {
+    const controller = new AbortController();
+
     async function loadModel() {
       try {
         const [modelResponse, sourcesResponse] = await Promise.all([
-          fetch(`/api/v1/models/${modelId}`, { credentials: "include" }),
-          fetch(`/api/v1/models/${modelId}/sources`, { credentials: "include" }),
+          fetch(`/api/v1/models/${modelId}`, { credentials: "include", signal: controller.signal }),
+          fetch(`/api/v1/models/${modelId}/sources`, { credentials: "include", signal: controller.signal }),
         ]);
 
         if (modelResponse.status === 404) {
@@ -57,11 +59,14 @@ export default function ModelDetailPage() {
         setSources(sourcesBody.items);
         setStatus("ready");
       } catch {
-        setStatus("error");
+        if (!controller.signal.aborted) {
+          setStatus("error");
+        }
       }
     }
 
-    loadModel();
+    void loadModel();
+    return () => controller.abort();
   }, [modelId]);
 
   if (status === "loading") {
@@ -110,13 +115,20 @@ export default function ModelDetailPage() {
           {jurisdiction && (
             <span className="rounded-full bg-slate-200 px-3 py-1 text-slate-700">{jurisdiction.name}</span>
           )}
+          <span className="rounded-full bg-slate-100 px-3 py-1 text-slate-600">
+            {model.visibility === "private" ? "Privado" : "Institucional"}
+          </span>
         </div>
         <h1 className="text-2xl font-bold md:text-3xl">{model.title}</h1>
         <p className="text-slate-600">{model.summary}</p>
+        <p className="text-xs text-slate-500">
+          Creado el {new Intl.DateTimeFormat("es-AR", { dateStyle: "medium" }).format(new Date(model.createdAt))}
+          {" · "}Actualizado el {new Intl.DateTimeFormat("es-AR", { dateStyle: "medium" }).format(new Date(model.updatedAt))}
+        </p>
       </header>
 
       <MissingInfoAlert model={model} sources={sources} />
-      <ReviewInfo model={model} />
+      <ReviewInfo model={model} reviewerName={model.reviewerName} />
 
       <div className="flex flex-wrap gap-3">
         <CopyButton text={model.contentMd} />

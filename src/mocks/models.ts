@@ -11,7 +11,8 @@ const CABA = "j0000000-0000-4000-8000-000000000002";
 const PBA = "j0000000-0000-4000-8000-000000000003";
 const SANTA_FE = "j0000000-0000-4000-8000-000000000004";
 
-const REVIEWER = "u0000000-0000-4000-8000-000000000001";
+const REVIEWER = "11111111-1111-4111-8111-111111111111";
+const REVIEWER_NAME = "Ana Gómez";
 
 type MockModel = Pick<Model, "id" | "title" | "slug" | "summary" | "purpose" | "createdAt"> &
   Partial<Model>;
@@ -29,7 +30,9 @@ function createMockModel(data: MockModel): Model {
     status: "borrador",
     reviewedAt: null,
     reviewedBy: null,
+    reviewerName: null,
     updatedAt: data.createdAt,
+    ...(data.reviewedBy && { reviewerName: REVIEWER_NAME }),
     ...data,
   };
 }

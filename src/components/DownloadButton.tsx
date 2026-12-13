@@ -16,7 +16,7 @@ export default function DownloadButton({ content, fileName, label = "Descargar (
     document.body.appendChild(link);
     link.click();
     link.remove();
-    URL.revokeObjectURL(url);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   return (

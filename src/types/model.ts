@@ -30,6 +30,7 @@ export type Model = {
   status: ModelStatus;
   reviewedAt: string | null;
   reviewedBy: string | null;
+  reviewerName?: string | null;
   createdAt: string;
   updatedAt: string;
 };
