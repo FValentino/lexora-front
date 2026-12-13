@@ -111,7 +111,7 @@ export default function ModelForm({ model, initialSources = [] }: ModelFormProps
 
       if (response.ok) {
         const savedModel: Model = await response.json();
-        const sourcesSaved = await syncModelSources(savedModel.id, initialSources, selectedSources);
+        const sourcesSaved = await syncModelSources(savedModel.id, selectedSources);
 
         if (!sourcesSaved) {
           setError("El modelo se guardó, pero no se pudieron actualizar todas las fuentes.");

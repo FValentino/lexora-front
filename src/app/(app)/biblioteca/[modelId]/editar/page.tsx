@@ -7,6 +7,7 @@ import EmptyState from "@/components/ui/EmptyState";
 import { BookIcon } from "@/components/icons";
 import type { Model } from "@/types/model";
 import CopyButton from "@/components/CopyButton";
+import DocxDownloadButton from "@/components/DocxDownloadButton";
 import type { Source } from "@/types/source";
 
 type LoadStatus = "loading" | "ready" | "not-found" | "error";
@@ -76,7 +77,10 @@ export default function EditModelPage() {
     <>
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h1 className="text-2xl md:text-3xl font-bold">Editar modelo</h1>
-        <CopyButton text={model.contentMd} />
+        <div className="flex flex-col items-center gap-2 sm:flex-row">
+          <CopyButton text={model.contentMd} />
+          <DocxDownloadButton modelId={model.id} title={model.title} />
+        </div>
       </div>
       <div className="rounded-3xl bg-white p-6 shadow-xl shadow-slate-900/5 md:p-10">
         <ModelForm model={model} initialSources={sources} />

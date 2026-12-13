@@ -1,53 +1,115 @@
-import { NextResponse } from "next/server";
-import { models } from "@/mocks/models";
-import { sources, modelSources } from "@/mocks/sources";
+import { NextResponse, type NextRequest } from "next/server";
+import {
+  associateSourceToModel,
+  getModelSources,
+  replaceModelSources,
+} from "@/backend/domain/models/services/model-sources.service";
+import { apiError, requireApiPrincipal } from "../../../_api-http";
+import { errorResponse, readJsonBody } from "../../../auth/_auth-http";
+import { z } from "zod";
 
 type Context = {
   params: Promise<{ modelId: string }>;
 };
 
-function errorResponse(code: string, message: string, status: number) {
-  return NextResponse.json({ error: { code, message } }, { status });
-}
+export async function GET(request: NextRequest, { params }: Context) {
+  const auth = await requireApiPrincipal(request);
 
-export async function GET(_request: Request, { params }: Context) {
+  if (!auth.ok) return auth.response;
+
   const { modelId } = await params;
 
-  if (!models.some((model) => model.id === modelId)) {
-    return errorResponse("MODEL_NOT_FOUND", "Model not found", 404);
+  try {
+    const result = await getModelSources(modelId, auth.principal);
+
+    if ("error" in result) {
+      return errorResponse(404, "MODEL_NOT_FOUND", "Modelo no encontrado");
+    }
+
+    return NextResponse.json(result);
+  } catch (error) {
+    return apiError(error, "Error al obtener las fuentes del modelo");
   }
-
-  const items = modelSources
-    .filter((link) => link.modelId === modelId)
-    .map((link) => sources.find((source) => source.id === link.sourceId))
-    .filter((source) => source !== undefined);
-
-  return NextResponse.json({ items });
 }
 
-export async function POST(request: Request, { params }: Context) {
+export async function POST(request: NextRequest, { params }: Context) {
+  const auth = await requireApiPrincipal(request);
+
+  if (!auth.ok) return auth.response;
+
   const { modelId } = await params;
-  const { sourceId }: { sourceId?: string } = await request.json();
+  const body = await readJsonBody(request);
 
-  if (typeof sourceId !== "string") {
-    return errorResponse("VALIDATION_ERROR", "sourceId is required", 422);
+  if (!body.ok) return body.response;
+
+  if (
+    typeof body.data !== "object"
+    || body.data === null
+    || !("sourceId" in body.data)
+    || typeof body.data.sourceId !== "string"
+  ) {
+    return errorResponse(422, "VALIDATION_ERROR", "sourceId es obligatorio");
   }
 
-  if (!models.some((model) => model.id === modelId)) {
-    return errorResponse("MODEL_NOT_FOUND", "Model not found", 404);
+  try {
+    const result = await associateSourceToModel(
+      modelId,
+      body.data.sourceId,
+      auth.principal,
+    );
+
+    if ("error" in result) {
+      if (result.error === "MODEL_NOT_FOUND" || result.error === "SOURCE_NOT_FOUND") {
+        return errorResponse(404, result.error, "Modelo o fuente no encontrados");
+      }
+      if (result.error === "MODEL_FORBIDDEN") {
+        return errorResponse(403, result.error, "No tenés permisos para modificar las fuentes del modelo");
+      }
+      if (result.error === "SOURCE_ALREADY_ASSOCIATED") {
+        return errorResponse(409, result.error, "La fuente ya está asociada al modelo");
+      }
+    }
+
+    if (!("source" in result)) {
+      return errorResponse(500, "INTERNAL_SERVER_ERROR", "Error al asociar la fuente");
+    }
+
+    return NextResponse.json(result.source, { status: 201 });
+  } catch (error) {
+    return apiError(error, "Error al asociar la fuente");
+  }
+}
+
+export async function PATCH(request: NextRequest, { params }: Context) {
+  const auth = await requireApiPrincipal(request);
+
+  if (!auth.ok) return auth.response;
+
+  const { modelId } = await params;
+  const body = await readJsonBody(request);
+
+  if (!body.ok) return body.response;
+
+  const parsed = z.object({ sourceIds: z.array(z.uuid()) }).safeParse(body.data);
+
+  if (!parsed.success) {
+    return errorResponse(400, "VALIDATION_ERROR", "sourceIds debe ser una lista de identificadores válidos");
   }
 
-  const source = sources.find((candidate) => candidate.id === sourceId);
+  try {
+    const result = await replaceModelSources(modelId, parsed.data.sourceIds, auth.principal);
 
-  if (!source) {
-    return errorResponse("SOURCE_NOT_FOUND", "Source not found", 404);
+    if ("error" in result) {
+      if (result.error === "MODEL_NOT_FOUND" || result.error === "SOURCE_NOT_FOUND") {
+        return errorResponse(404, result.error, "Modelo o fuente no encontrados");
+      }
+      if (result.error === "MODEL_FORBIDDEN") {
+        return errorResponse(403, result.error, "No tenés permisos para modificar las fuentes del modelo");
+      }
+    }
+
+    return NextResponse.json(result);
+  } catch (error) {
+    return apiError(error, "Error al actualizar las fuentes del modelo");
   }
-
-  if (modelSources.some((link) => link.modelId === modelId && link.sourceId === sourceId)) {
-    return errorResponse("SOURCE_ALREADY_ASSOCIATED", "Source is already associated", 409);
-  }
-
-  modelSources.push({ modelId, sourceId });
-
-  return NextResponse.json(source, { status: 201 });
 }

@@ -31,7 +31,7 @@ export default function SourcesField({ selected, onChange }: SourcesFieldProps) 
   useEffect(() => {
     const timer = setTimeout(async () => {
       try {
-        const response = await fetch(`/api/v1/sources?q=${encodeURIComponent(query.trim())}`, {
+        const response = await fetch(`/api/v1/sources?q=${encodeURIComponent(query.trim())}&limit=100`, {
           credentials: "include",
         });
 

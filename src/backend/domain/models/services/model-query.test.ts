@@ -23,6 +23,9 @@ test("members only see institution models plus their own private models", () => 
         true
     );
     assert.deepEqual(sql.count.values, [member.userId]);
+    assert.match(sql.list.text, /m\.category_id AS "categoryId"/);
+    assert.match(sql.list.text, /m\.jurisdiction_id AS "jurisdictionId"/);
+    assert.match(sql.list.text, /m\.updated_at AS "updatedAt"/);
 });
 
 test("filters keep insertion order in placeholders and values", () => {
