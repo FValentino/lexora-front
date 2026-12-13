@@ -35,6 +35,22 @@ export type Model = {
   updatedAt: string;
 };
 
+export type ModelListItem = Pick<
+  Model,
+  | "id"
+  | "title"
+  | "slug"
+  | "summary"
+  | "visibility"
+  | "categoryId"
+  | "jurisdictionId"
+  | "status"
+  | "createdAt"
+  | "updatedAt"
+> & {
+  createdBy: string;
+};
+
 export type ModelInput = {
   title: string;
   slug: string;

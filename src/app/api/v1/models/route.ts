@@ -1,36 +1,130 @@
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
+import { ensureDataSource } from "@/backend/shared/config/ensure-data-source";
+import { getCurrentUser } from "@/backend/features/auth/services/auth.service";
+import { getModels } from "@/backend/domain/models/services/models.service";
+import type { ReviewStatus } from "@/backend/domain/models/services/model-query";
+import { parsePagination } from "@/backend/shared/utils/pagination";
+import { z } from "zod";
 import { models } from "@/mocks/models";
 import type { Model, ModelInput } from "@/types/model";
-import { categories, referencesExist } from "@/mocks/catalogs";
+import { referencesExist } from "@/mocks/catalogs";
+import { errorResponse, requireSession } from "../auth/_auth-http";
 
-function categoryTreeIds(rootId: string): string[] {
-  const children = categories.filter((category) => category.parentId === rootId);
-  return [rootId, ...children.flatMap((child) => categoryTreeIds(child.id))];
+const REVIEW_STATUSES = [
+  "borrador",
+  "pendiente_revision",
+  "revisado",
+  "requiere_actualizacion",
+] as const satisfies readonly ReviewStatus[];
+
+const modelFiltersSchema = z.object({
+  q: z.string().trim().optional(),
+  categoryId: z.uuid().optional(),
+  jurisdictionId: z.uuid().optional(),
+  reviewStatus: z.enum(REVIEW_STATUSES).optional(),
+  visibility: z.enum(["institution", "private"]).optional(),
+  sort: z.enum(["relevance", "updatedAt", "createdAt", "title"]).optional(),
+});
+
+interface ModelListRow {
+  id: string;
+  title: string;
+  slug: string;
+  summary: string;
+  visibility: Model["visibility"];
+  category_id: string | null;
+  jurisdiction_id: string | null;
+  status: Model["status"];
+  created_by: string;
+  created_at: string;
+  updated_at: string;
 }
 
-export async function GET(request: Request) {
-  const params = new URL(request.url).searchParams;
-  const q = params.get("q")?.trim().toLowerCase() ?? "";
-  const categoryId = params.get("categoryId");
-  const jurisdictionId = params.get("jurisdictionId");
-  const reviewStatus = params.get("reviewStatus");
-  const page = Math.max(Number(params.get("page")) || 1, 1);
-  const limit = Math.max(Number(params.get("limit")) || 10, 1);
+function toModelListItem(row: ModelListRow) {
+  return {
+    id: row.id,
+    title: row.title,
+    slug: row.slug,
+    summary: row.summary,
+    visibility: row.visibility,
+    categoryId: row.category_id,
+    jurisdictionId: row.jurisdiction_id,
+    status: row.status,
+    createdBy: row.created_by,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
 
-  const allowedCategories = categoryId ? categoryTreeIds(categoryId) : null;
-  const filtered = models.filter((model) => {
-    if (q && !`${model.title} ${model.summary}`.toLowerCase().includes(q)) return false;
-    if (allowedCategories && !allowedCategories.includes(model.categoryId ?? "")) return false;
-    if (jurisdictionId && model.jurisdictionId !== jurisdictionId) return false;
-    if (reviewStatus && model.status !== reviewStatus) return false;
-    return true;
-  });
+export async function GET(request: NextRequest): Promise<NextResponse> {
+  try {
+    await ensureDataSource();
 
-  const total = filtered.length;
-  const start = (page - 1) * limit;
-  const items = filtered.slice(start, start + limit);
+    const auth = await requireSession(request);
 
-  return NextResponse.json({ items, total, page, limit, totalPages: Math.ceil(total / limit) });
+    if (!auth.ok) {
+      return auth.response;
+    }
+
+    const currentUser = await getCurrentUser(auth.userId);
+    const searchParams = request.nextUrl.searchParams;
+    const { page, limit } = parsePagination({
+      page: searchParams.get("page") ?? undefined,
+      limit: searchParams.get("limit") ?? undefined,
+    });
+
+    const filters = modelFiltersSchema.safeParse({
+      q: searchParams.get("q") ?? undefined,
+      categoryId: searchParams.get("categoryId") || undefined,
+      jurisdictionId: searchParams.get("jurisdictionId") || undefined,
+      reviewStatus: searchParams.get("reviewStatus") || undefined,
+      visibility: searchParams.get("visibility") || undefined,
+      sort: searchParams.get("sort") || undefined,
+    });
+
+    if (!filters.success) {
+      return errorResponse(
+        422,
+        "VALIDATION_ERROR",
+        "Invalid model filters",
+        filters.error.issues.map((issue) => ({
+          field: issue.path.join("."),
+          message: issue.message,
+        })),
+      );
+    }
+
+    const result = await getModels({
+      userId: currentUser.id,
+      isPlatformAdmin: currentUser.is_platform_admin,
+      page,
+      limit,
+      q: filters.data.q || undefined,
+      categoryId: filters.data.categoryId,
+      jurisdictionId: filters.data.jurisdictionId,
+      reviewStatus: filters.data.reviewStatus,
+      visibility: filters.data.visibility,
+      sort: filters.data.sort,
+    });
+
+    const items = (result.items as ModelListRow[]).map(toModelListItem);
+
+    return NextResponse.json({
+      items,
+      total: result.total,
+      page: result.page,
+      limit: result.limit,
+      totalPages: result.totalPages,
+    });
+  } catch (error) {
+    if (error instanceof Error && error.message === "Usuario no encontrado") {
+      return errorResponse(401, "UNAUTHORIZED", "La sesión ya no es válida");
+    }
+
+    console.error(error);
+
+    return errorResponse(500, "INTERNAL_SERVER_ERROR", "Error al obtener los modelos");
+  }
 }
 
 export async function POST(request: Request) {

@@ -1,16 +1,71 @@
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
+import { getCurrentUser } from "@/backend/features/auth/services/auth.service";
+import { getSources } from "@/backend/domain/sources/services/sources.service";
+import { ensureDataSource } from "@/backend/shared/config/ensure-data-source";
+import { parsePagination } from "@/backend/shared/utils/pagination";
+import { z } from "zod";
 import { sources } from "@/mocks/sources";
 import { SOURCE_TYPE_LABELS, type Source, type SourceInput } from "@/types/source";
+import { errorResponse, requireSession } from "../auth/_auth-http";
 
-export async function GET(request: Request) {
-  const { searchParams } = new URL(request.url);
-  const query = searchParams.get("q")?.trim().toLowerCase() ?? "";
+const SOURCE_TYPES = ["legislacion", "jurisprudencia", "doctrina", "link", "bibliografia"] as const;
 
-  const items = sources.filter((source) => source.title.toLowerCase().includes(query));
+const sourceFiltersSchema = z.object({
+  type: z.enum(SOURCE_TYPES).optional(),
+  q: z.string().trim().optional(),
+});
 
-  return NextResponse.json({
-    data: { items, total: items.length, page: 1, limit: items.length, totalPages: 1 },
-  });
+export async function GET(request: NextRequest): Promise<NextResponse> {
+  try {
+    await ensureDataSource();
+
+    const auth = await requireSession(request);
+    if (!auth.ok) {
+      return auth.response;
+    }
+
+    const currentUser = await getCurrentUser(auth.userId);
+    const searchParams = request.nextUrl.searchParams;
+    const filters = sourceFiltersSchema.safeParse({
+      type: searchParams.get("type") || undefined,
+      q: searchParams.get("q") ?? undefined,
+    });
+
+    if (!filters.success) {
+      return errorResponse(
+        422,
+        "VALIDATION_ERROR",
+        "Invalid source filters",
+        filters.error.issues.map((issue) => ({
+          field: issue.path.join("."),
+          message: issue.message,
+        })),
+      );
+    }
+
+    const { page, limit } = parsePagination({
+      page: searchParams.get("page") ?? undefined,
+      limit: searchParams.get("limit") ?? undefined,
+    });
+    const result = await getSources({
+      ...filters.data,
+      page,
+      limit,
+      principal: {
+        userId: currentUser.id,
+        isPlatformAdmin: currentUser.is_platform_admin,
+      },
+    });
+
+    return NextResponse.json(result);
+  } catch (error) {
+    if (error instanceof Error && error.message === "Usuario no encontrado") {
+      return errorResponse(401, "UNAUTHORIZED", "La sesión ya no es válida");
+    }
+
+    console.error(error);
+    return errorResponse(500, "INTERNAL_SERVER_ERROR", "Error al obtener las fuentes");
+  }
 }
 
 function normalizeUrl(url: string) {

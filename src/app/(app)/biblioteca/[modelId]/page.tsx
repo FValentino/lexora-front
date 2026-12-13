@@ -15,7 +15,7 @@ import { categoryPath, useCatalogs } from "@/hooks/useCatalogs";
 import { MODEL_STATUS_LABELS, type Model } from "@/types/model";
 import type { Source } from "@/types/source";
 
-type LoadStatus = "loading" | "ready" | "not-found" | "error";
+type LoadStatus = "loading" | "ready" | "not-found" | "unauthorized" | "error";
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -45,6 +45,11 @@ export default function ModelDetailPage() {
 
         if (modelResponse.status === 404) {
           setStatus("not-found");
+          return;
+        }
+
+        if (modelResponse.status === 401 || sourcesResponse.status === 401) {
+          setStatus("unauthorized");
           return;
         }
 
@@ -78,6 +83,16 @@ export default function ModelDetailPage() {
       <EmptyState
         title="No encontramos este modelo"
         description="Puede que se haya eliminado o que el enlace esté mal."
+        icon={<BookIcon />}
+      />
+    );
+  }
+
+  if (status === "unauthorized") {
+    return (
+      <EmptyState
+        title="Tu sesión ya no es válida"
+        description="Iniciá sesión nuevamente para consultar este modelo."
         icon={<BookIcon />}
       />
     );

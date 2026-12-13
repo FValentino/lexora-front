@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { PaginatedResponse } from "@/types/catalog";
-import type { Model } from "@/types/model";
+import type { ModelListItem } from "@/types/model";
 
 type ModelsStatus = "loading" | "ready" | "error";
 
@@ -13,7 +13,7 @@ export type ModelFilters = {
 };
 
 export function useModels(filters: ModelFilters) {
-  const [data, setData] = useState<PaginatedResponse<Model> | null>(null);
+  const [data, setData] = useState<PaginatedResponse<ModelListItem> | null>(null);
   const [status, setStatus] = useState<ModelsStatus>("loading");
   const [attempt, setAttempt] = useState(0);
 
@@ -39,7 +39,7 @@ export function useModels(filters: ModelFilters) {
           return;
         }
 
-        const body: PaginatedResponse<Model> = await response.json();
+        const body: PaginatedResponse<ModelListItem> = await response.json();
 
         if (ignore) return;
 
