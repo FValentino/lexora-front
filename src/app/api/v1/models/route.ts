@@ -1,34 +1,61 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { getModels } from "@/backend/domain/models/services/models.service";
+import {
+  createModel,
+  getModels,
+} from "@/backend/domain/models/services/models.service";
 import type { ReviewStatus } from "@/backend/domain/models/services/model-query";
+import { createModelSchema } from "@/backend/domain/models/schemas/models.schema";
 import { parsePagination } from "@/backend/shared/utils/pagination";
+import type { ModelListItem } from "@/types/model";
 import { apiError, requireApiPrincipal } from "../_api-http";
 import { errorResponse, readJsonBody, validationError } from "../auth/_auth-http";
-import { createModelSchema } from "@/backend/domain/models/schemas/models.schema";
-import { createModel } from "@/backend/domain/models/services/models.service";
+import { z } from "zod";
 
-const reviewStatuses = new Set<ReviewStatus>([
+const REVIEW_STATUSES = [
   "borrador",
   "pendiente_revision",
   "revisado",
   "requiere_actualizacion",
-]);
+] as const satisfies readonly ReviewStatus[];
 
-export async function GET(request: NextRequest) {
+const modelFiltersSchema = z.object({
+  q: z.string().trim().optional(),
+  categoryId: z.uuid().optional(),
+  jurisdictionId: z.uuid().optional(),
+  reviewStatus: z.enum(REVIEW_STATUSES).optional(),
+  visibility: z.enum(["institution", "private"]).optional(),
+  sort: z.enum(["relevance", "updatedAt", "createdAt", "title"]).optional(),
+});
+
+export async function GET(request: NextRequest): Promise<NextResponse> {
   const auth = await requireApiPrincipal(request);
-
   if (!auth.ok) return auth.response;
 
-  const params = new URL(request.url).searchParams;
-  const rawStatus = params.get("reviewStatus") ?? undefined;
+  const { searchParams } = request.nextUrl;
+  const filters = modelFiltersSchema.safeParse({
+    q: searchParams.get("q") ?? undefined,
+    categoryId: searchParams.get("categoryId") || undefined,
+    jurisdictionId: searchParams.get("jurisdictionId") || undefined,
+    reviewStatus: searchParams.get("reviewStatus") || undefined,
+    visibility: searchParams.get("visibility") || undefined,
+    sort: searchParams.get("sort") || undefined,
+  });
 
-  if (rawStatus && !reviewStatuses.has(rawStatus as ReviewStatus)) {
-    return errorResponse(400, "VALIDATION_ERROR", "Invalid review status filter");
+  if (!filters.success) {
+    return errorResponse(
+      422,
+      "VALIDATION_ERROR",
+      "Los filtros del modelo no son válidos",
+      filters.error.issues.map((issue) => ({
+        field: issue.path.join("."),
+        message: issue.message,
+      })),
+    );
   }
 
   const { page, limit } = parsePagination({
-    page: params.get("page") ?? undefined,
-    limit: params.get("limit") ?? undefined,
+    page: searchParams.get("page") ?? undefined,
+    limit: searchParams.get("limit") ?? undefined,
   });
 
   try {
@@ -37,29 +64,36 @@ export async function GET(request: NextRequest) {
       isPlatformAdmin: auth.principal.isPlatformAdmin,
       page,
       limit,
-      q: params.get("q") ?? undefined,
-      categoryId: params.get("categoryId") ?? undefined,
-      jurisdictionId: params.get("jurisdictionId") ?? undefined,
-      reviewStatus: rawStatus as ReviewStatus | undefined,
+      q: filters.data.q || undefined,
+      categoryId: filters.data.categoryId,
+      jurisdictionId: filters.data.jurisdictionId,
+      reviewStatus: filters.data.reviewStatus,
+      visibility: filters.data.visibility,
+      sort: filters.data.sort,
     });
 
-    return NextResponse.json(result);
+    const items = result.items as ModelListItem[];
+
+    return NextResponse.json({
+      items,
+      total: result.total,
+      page: result.page,
+      limit: result.limit,
+      totalPages: result.totalPages,
+    });
   } catch (error) {
     return apiError(error, "Error al obtener los modelos");
   }
 }
 
-export async function POST(request: NextRequest) {
+export async function POST(request: NextRequest): Promise<NextResponse> {
   const auth = await requireApiPrincipal(request);
-
   if (!auth.ok) return auth.response;
 
   const body = await readJsonBody(request);
-
   if (!body.ok) return body.response;
 
   const parsed = createModelSchema.safeParse(body.data);
-
   if (!parsed.success) return validationError(parsed.error);
 
   try {

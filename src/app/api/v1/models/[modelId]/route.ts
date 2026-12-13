@@ -1,60 +1,67 @@
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { getModelById, updateModel } from "@/backend/domain/models/services/models.service";
 import { updateModelSchema } from "@/backend/domain/models/schemas/models.schema";
+import { canWrite } from "@/backend/shared/authorization/authorization.service";
 import { apiError, requireApiPrincipal } from "../../_api-http";
 import { errorResponse, readJsonBody, validationError } from "../../auth/_auth-http";
-import type { NextRequest } from "next/server";
+import { z } from "zod";
 
 type Context = {
   params: Promise<{ modelId: string }>;
 };
 
 function notFound() {
-  return NextResponse.json(
-    { error: { code: "MODEL_NOT_FOUND", message: "Model not found" } },
-    { status: 404 }
-  );
+  return errorResponse(404, "MODEL_NOT_FOUND", "Modelo no encontrado");
 }
 
-export async function GET(request: NextRequest, { params }: Context) {
+export async function GET(request: NextRequest, { params }: Context): Promise<NextResponse> {
   const auth = await requireApiPrincipal(request);
-
   if (!auth.ok) return auth.response;
 
   const { modelId } = await params;
+  const parsedModelId = z.uuid().safeParse(modelId);
+  if (!parsedModelId.success) {
+    return errorResponse(400, "INVALID_MODEL_ID", "ID de modelo inválido");
+  }
 
   try {
     const model = await getModelById(
-      modelId,
+      parsedModelId.data,
       auth.principal.userId,
       auth.principal.isPlatformAdmin,
     );
 
-    return NextResponse.json(model);
+    const canEdit = canWrite(auth.principal, {
+      visibility: model.visibility,
+      ownerId: model.createdBy,
+    });
+
+    return NextResponse.json({ ...model, canEdit });
   } catch (error) {
     if (error instanceof Error && error.message === "MODEL_NOT_FOUND") return notFound();
     return apiError(error, "Error al obtener el modelo");
   }
 }
 
-export async function PATCH(request: NextRequest, { params }: Context) {
+export async function PATCH(request: NextRequest, { params }: Context): Promise<NextResponse> {
   const auth = await requireApiPrincipal(request);
-
   if (!auth.ok) return auth.response;
 
   const { modelId } = await params;
+  const parsedModelId = z.uuid().safeParse(modelId);
+  if (!parsedModelId.success) {
+    return errorResponse(400, "INVALID_MODEL_ID", "ID de modelo inválido");
+  }
 
   const body = await readJsonBody(request);
-
   if (!body.ok) return body.response;
 
   const parsed = updateModelSchema.safeParse(body.data);
-
   if (!parsed.success) return validationError(parsed.error);
 
   try {
     const model = await updateModel(
-      modelId,
+      parsedModelId.data,
       parsed.data,
       auth.principal.userId,
       auth.principal.isPlatformAdmin,

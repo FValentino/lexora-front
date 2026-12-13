@@ -9,10 +9,6 @@ type SourcesFieldProps = {
   onChange: (sources: Source[]) => void;
 };
 
-type SearchResponse = {
-  data: { items: Source[] };
-};
-
 function SourceSummary({ source }: { source: Source }) {
   return (
     <span className="text-sm">
@@ -40,8 +36,8 @@ export default function SourcesField({ selected, onChange }: SourcesFieldProps) 
           return;
         }
 
-        const body: SearchResponse = await response.json();
-        setResults(body.data.items);
+        const body: { items: Source[] } = await response.json();
+        setResults(body.items);
         setHasError(false);
       } catch {
         setHasError(true);
@@ -64,7 +60,10 @@ export default function SourcesField({ selected, onChange }: SourcesFieldProps) 
 
   return (
     <fieldset className="my-3 flex flex-col items-center gap-3">
-      <legend className="mb-2 w-full text-center text-lg font-bold">Fuentes</legend>
+      <legend className="mb-2 w-full text-center text-lg font-bold">Fuentes de respaldo</legend>
+      <p className="w-full text-center text-sm text-slate-500">
+        Seleccioná referencias del catálogo o agregá una nueva. Se mostrarán como fuentes asociadas al modelo.
+      </p>
 
       {selected.length === 0 ? (
         <p className="text-sm text-slate-500">Todavía no hay fuentes asociadas.</p>

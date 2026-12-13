@@ -10,7 +10,7 @@ import CopyButton from "@/components/CopyButton";
 import DocxDownloadButton from "@/components/DocxDownloadButton";
 import type { Source } from "@/types/source";
 
-type LoadStatus = "loading" | "ready" | "not-found" | "error";
+type LoadStatus = "loading" | "ready" | "not-found" | "forbidden" | "error";
 
 export default function EditModelPage() {
   const { modelId } = useParams<{ modelId: string }>();
@@ -36,9 +36,15 @@ export default function EditModelPage() {
           return;
         }
 
+        const loadedModel: Model = await modelResponse.json();
+        if (!loadedModel.canEdit) {
+          setStatus("forbidden");
+          return;
+        }
+
         const sourcesBody: { items: Source[] } = await sourcesResponse.json();
 
-        setModel(await modelResponse.json());
+        setModel(loadedModel);
         setSources(sourcesBody.items);
         setStatus("ready");
       } catch {
@@ -58,6 +64,16 @@ export default function EditModelPage() {
       <EmptyState
         title="No encontramos este modelo"
         description="Puede que se haya eliminado o que el enlace esté mal."
+        icon={<BookIcon />}
+      />
+    );
+  }
+
+  if (status === "forbidden") {
+    return (
+      <EmptyState
+        title="No tenés permiso para editar este modelo"
+        description="Solo quien lo creó o una persona administradora puede modificarlo."
         icon={<BookIcon />}
       />
     );

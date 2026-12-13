@@ -12,6 +12,8 @@
     "test:backend": "node --import tsx --test src/backend/shared/authorization/authorization.service.test.ts src/backend/shared/utils/visibility.test.ts src/backend/features/auth/services/session.service.test.ts src/backend/domain/models/services/model-query.test.ts src/backend/domain/sources/services/source-policy.test.ts src/backend/shared/utils/pagination.test.ts src/backend/domain/users/services/user-policy.test.ts src/backend/domain/categories/services/category-tree.test.ts src/backend/domain/users/schemas/users.schema.test.ts src/backend/domain/models/schemas/catalog.schema.test.ts src/backend/domain/sources/schemas/sources.schema.test.ts src/backend/shared/scripts/migration-files.test.ts",
     "test:docx": "node --import tsx --test src/lib/docx/generateModelDocx.test.ts",
     "test:ml08-local": "node --import tsx src/backend/shared/scripts/test-ml08-local.ts",
+    "seed:ml07-demo": "tsx src/backend/shared/scripts/seed-ml07-demo.ts",
+    "test:ml07-local": "tsx src/backend/shared/scripts/test-ml07-local.ts",
     "seed:users": "tsx src/backend/shared/scripts/seed-user.ts",
     "migration:create": "tsx src/backend/shared/scripts/create-migration.ts",
     "migration:run": "tsx src/backend/shared/scripts/migrate.ts run",

@@ -14,6 +14,7 @@ import SourcesField from "@/components/SourcesField";
 import { syncModelSources } from "@/lib/syncModelSources";
 import type { Source } from "@/types/source";
 import MarkdownEditor from "@/components/MarkdownEditor";
+import { slugifyModelTitle } from "@/lib/modelSlug";
 
 type ModelFormProps = {
   model?: Model;
@@ -39,6 +40,7 @@ const jsonRequest = {
 };
 
 export default function ModelForm({ model, initialSources = [] }: ModelFormProps) {
+  const [title, setTitle] = useState(model?.title ?? "");
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<ModelFieldErrors>({});
@@ -63,7 +65,7 @@ export default function ModelForm({ model, initialSources = [] }: ModelFormProps
     const visibility = readText(formData, "visibility") as ModelVisibility;
     const data: ModelInput = {
       title: readText(formData, "title"),
-      slug: readText(formData, "slug"),
+      slug: slugifyModelTitle(readText(formData, "title")),
       summary: readText(formData, "summary"),
       purpose: readText(formData, "purpose"),
       contentMd: readText(formData, "contentMd"),
@@ -123,9 +125,9 @@ export default function ModelForm({ model, initialSources = [] }: ModelFormProps
       }
 
       if (response.status === 409) {
-        setFieldErrors({ slug: "Ya existe un modelo con ese slug. Probá con otro." });
+        setFieldErrors({ slug: "Ya existe un modelo con ese título. Modificalo para generar otro slug." });
         setError("Revisá los campos marcados en rojo.");
-        focusField("slug");
+        focusField("title");
       } else if (response.status === 422) {
         setError("La categoría o la jurisdicción elegida no existe. Elegí otra.");
       } else if (response.status === 404) {
@@ -142,15 +144,28 @@ export default function ModelForm({ model, initialSources = [] }: ModelFormProps
 
   return (
     <form onSubmit={handleSubmit} noValidate className="flex flex-col w-full">
-      <Input label="Título" name="title" required defaultValue={model?.title} error={fieldErrors.title} />
-      <Input label="Slug" name="slug" placeholder="carta-documento-haberes" required defaultValue={model?.slug} error={fieldErrors.slug} />
+      <Input
+        label="Título"
+        name="title"
+        required
+        defaultValue={model?.title}
+        onChange={(event) => setTitle(event.target.value)}
+        error={fieldErrors.title}
+      />
+      <Input label="Slug automático" name="slug" value={slugifyModelTitle(title)} readOnly error={fieldErrors.slug} />
+      <p className="-mt-2 mb-2 w-full text-center text-sm text-slate-500">
+        Se genera a partir del título; no hace falta escribirlo.
+      </p>
       <Textarea label="Resumen" name="summary" rows={2} required defaultValue={model?.summary} error={fieldErrors.summary} />
       <Textarea label="Propósito" name="purpose" rows={2} required defaultValue={model?.purpose} error={fieldErrors.purpose} />
       <MarkdownEditor label="Contenido" name="contentMd" required defaultValue={model?.contentMd} error={fieldErrors.contentMd} />
       <Textarea label="Cuándo usarlo" name="whenToUse" rows={2} defaultValue={model?.whenToUse ?? undefined} />
       <Textarea label="Limitaciones" name="limitations" rows={2} defaultValue={model?.limitations ?? undefined} />
       <Textarea label="Requisitos" name="requirements" rows={2} defaultValue={model?.requirements ?? undefined} />
-      <Textarea label="Documentación" name="documentation" rows={2} defaultValue={model?.documentation ?? undefined} />
+      <Textarea label="Documentación complementaria" name="documentation" rows={2} defaultValue={model?.documentation ?? undefined} />
+      <p className="-mt-2 mb-2 w-full text-center text-sm text-slate-500">
+        Texto libre o instrucciones adicionales; no crea una fuente del catálogo.
+      </p>
 
       <Select
         key={catalogs ? "category-ready" : "category-loading"}

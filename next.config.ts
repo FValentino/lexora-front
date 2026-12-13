@@ -5,7 +5,7 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   reactCompiler: true,
-  serverExternalPackages: ["typeorm", "pg"],
+  serverExternalPackages: ["pg", "typeorm"],
   turbopack: {
     rules: {
       "*.css": {
