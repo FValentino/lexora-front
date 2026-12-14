@@ -11,7 +11,10 @@ const baseLinks = [
 	{ href: "/biblioteca", label: "Biblioteca" }
 ]
 
-const adminLink = { href: "/admin/usuarios", label: "Usuarios" }
+const adminLinks = [
+	{ href: "/admin/usuarios", label: "Usuarios" },
+	{ href: "/admin/categorias", label: "Categorías" },
+]
 
 type NavbarProps = {
 	isPlatformAdmin?: boolean;
@@ -19,7 +22,7 @@ type NavbarProps = {
 
 export default function Navbar({ isPlatformAdmin = false }: NavbarProps) {
 	const pathname = usePathname();
-	const links = isPlatformAdmin ? [...baseLinks, adminLink] : baseLinks;
+	const links = isPlatformAdmin ? [...baseLinks, ...adminLinks] : baseLinks;
 	const router = useRouter();
 	const [isLoggingOut, setIsLoggingOut] = useState(false);
 	const [logoutError, setLogoutError] = useState<string | null>(null);
