@@ -38,3 +38,7 @@ export const updateModelVisibilitySchema = z.object({
 export const reviewModelSchema = z.object({
     status: z.enum(["borrador", "pendiente_revision", "revisado", "requiere_actualizacion"]),
 });
+
+export const reviewModelStatusSchema = z.object({
+    reviewStatus: z.enum(["borrador", "pendiente_revision", "revisado", "requiere_actualizacion"]),
+});

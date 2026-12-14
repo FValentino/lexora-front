@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import EmptyState from "@/components/ui/EmptyState";
@@ -15,6 +15,7 @@ import { categoryPath, useCatalogs } from "@/hooks/useCatalogs";
 import { LIBRARY_KIND_LABELS, MODEL_STATUS_LABELS, type Model } from "@/types/model";
 import type { Source } from "@/types/source";
 import DocxDownloadButton from "@/components/DocxDownloadButton";
+import ReviewActions from "@/components/ReviewActions";
 
 type LoadStatus = "loading" | "ready" | "not-found" | "error";
 
@@ -34,36 +35,36 @@ export default function ModelDetailPage() {
   const [sources, setSources] = useState<Source[]>([]);
   const [status, setStatus] = useState<LoadStatus>("loading");
 
-  useEffect(() => {
-    async function loadModel() {
-      try {
-        const [modelResponse, sourcesResponse] = await Promise.all([
-          fetch(`/api/v1/models/${modelId}`, { credentials: "include" }),
-          fetch(`/api/v1/models/${modelId}/sources`, { credentials: "include" }),
-        ]);
+  const loadModel = useCallback(async () => {
+    try {
+      const [modelResponse, sourcesResponse] = await Promise.all([
+        fetch(`/api/v1/models/${modelId}`, { credentials: "include" }),
+        fetch(`/api/v1/models/${modelId}/sources`, { credentials: "include" }),
+      ]);
 
-        if (modelResponse.status === 404) {
-          setStatus("not-found");
-          return;
-        }
-
-        if (!modelResponse.ok || !sourcesResponse.ok) {
-          setStatus("error");
-          return;
-        }
-
-        const sourcesBody: { items: Source[] } = await sourcesResponse.json();
-
-        setModel(await modelResponse.json());
-        setSources(sourcesBody.items);
-        setStatus("ready");
-      } catch {
-        setStatus("error");
+      if (modelResponse.status === 404) {
+        setStatus("not-found");
+        return;
       }
-    }
 
-    loadModel();
+      if (!modelResponse.ok || !sourcesResponse.ok) {
+        setStatus("error");
+        return;
+      }
+
+      const sourcesBody: { items: Source[] } = await sourcesResponse.json();
+
+      setModel(await modelResponse.json());
+      setSources(sourcesBody.items);
+      setStatus("ready");
+    } catch {
+      setStatus("error");
+    }
   }, [modelId]);
+
+  useEffect(() => {
+    void loadModel();
+  }, [loadModel]);
 
   if (status === "loading") {
     return <p role="status">Cargando...</p>;
@@ -138,6 +139,10 @@ export default function ModelDetailPage() {
           </Link>
         )}
       </div>
+
+      {model.canEdit && (
+        <ReviewActions modelId={model.id} currentStatus={model.status} onSuccess={loadModel} />
+      )}
 
       <Section title="Propósito">
         <p className="text-slate-700">{model.purpose}</p>
