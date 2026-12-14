@@ -92,3 +92,41 @@ export async function updateCategory(categoryId: string, data: UpdateCategoryDat
         throw error;
     }
 }
+
+
+export async function deleteCategory(categoryId: string): Promise<void> {
+    const category = await categoryRepository.findOneBy({
+        id: categoryId
+    });
+
+    if (!category) {
+        throw new Error("CATEGORY_NOT_FOUND");
+    }
+
+    const childrenCount = await categoryRepository.countBy({
+        parentId: categoryId
+    });
+
+    if (childrenCount > 0) {
+        throw new Error("CATEGORY_HAS_CHILDREN");
+    }
+
+    const usageRows = await AppDataSource.query<
+        Array<{ models_count: string; sources_count: string }>
+    >(
+        `SELECT
+            (SELECT COUNT(*) FROM public.models WHERE category_id = $1) AS models_count,
+            (SELECT COUNT(*) FROM public.category_sources WHERE category_id = $1) AS sources_count`,
+        [categoryId]
+    );
+
+    const usage = usageRows[0];
+
+    if (usage && (Number(usage.models_count) > 0 || Number(usage.sources_count) > 0)) {
+        throw new Error("CATEGORY_IN_USE");
+    }
+
+    await categoryRepository.delete({
+        id: categoryId
+    });
+}

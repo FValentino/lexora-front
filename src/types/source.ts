@@ -16,6 +16,10 @@ export type Source = {
   title: string;
   issuer: string | null;
   url: string | null;
+  fileName: string | null;
+  contentType: string | null;
+  sizeBytes: number | null;
+  status: "pendiente" | "disponible";
   jurisdictionId: string | null;
   publishedAt: string | null;
   notes: string | null;
@@ -31,4 +35,11 @@ export type SourceInput = {
   jurisdictionId?: string | null;
   publishedAt?: string | null;
   notes?: string | null;
+  categoryIds?: string[];
+};
+
+export type PendingSourceUpload = {
+  sourceId: string;
+  uploadUrl: string;
+  headers: Record<string, string>;
 };

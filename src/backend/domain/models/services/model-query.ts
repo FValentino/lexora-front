@@ -1,5 +1,6 @@
 import type { Principal, Visibility } from "../../../shared/authorization/authorization.service";
 import { buildVisibilityClause } from "../../../shared/utils/visibility";
+import type { LibraryKind } from "@/types/model";
 
 export type ReviewStatus =
     | "borrador"
@@ -18,6 +19,7 @@ export interface ModelListFilters {
     reviewStatus?: ReviewStatus;
     visibility?: Visibility;
     sort?: ModelSort;
+    libraryKind?: LibraryKind;
 }
 
 export interface ModelListSql {
@@ -28,7 +30,7 @@ export interface ModelListSql {
 }
 
 export function buildModelListSql(principal: Principal, filters: ModelListFilters): ModelListSql {
-    const { page, limit, q, categoryId, jurisdictionId, reviewStatus, visibility, sort } = filters;
+    const { page, limit, q, categoryId, jurisdictionId, reviewStatus, visibility, sort, libraryKind } = filters;
 
     const query = q?.trim();
     const loggedFilters = {
@@ -37,6 +39,7 @@ export function buildModelListSql(principal: Principal, filters: ModelListFilter
         ...(reviewStatus && { status: reviewStatus }),
         ...(visibility && { visibility }),
         ...(sort && { sort }),
+        ...(libraryKind && { libraryKind }),
     };
     const offset = (page - 1) * limit;
     const visibilityFragment = buildVisibilityClause(principal, "m", 1);
@@ -55,6 +58,11 @@ export function buildModelListSql(principal: Principal, filters: ModelListFilter
     if (reviewStatus) {
         values.push(reviewStatus);
         conditions.push(`m.status = $${values.length}`);
+    }
+
+    if (libraryKind) {
+        values.push(libraryKind);
+        conditions.push(`m.library_kind = $${values.length}`);
     }
 
     if (jurisdictionId) {
@@ -116,12 +124,14 @@ export function buildModelListSql(principal: Principal, filters: ModelListFilter
             m.slug,
             m.summary,
             m.visibility,
-            m.category_id,
-            m.jurisdiction_id,
+            m.category_id AS "categoryId",
+            m.jurisdiction_id AS "jurisdictionId",
             m.status,
-            m.created_by,
-            m.created_at,
-            m.updated_at
+            m.library_kind AS "libraryKind",
+            m.template_file_name AS "templateFileName",
+            m.created_by AS "createdBy",
+            m.created_at AS "createdAt",
+            m.updated_at AS "updatedAt"
         FROM public.models m
         WHERE ${whereClause}
         ORDER BY ${orderClause}

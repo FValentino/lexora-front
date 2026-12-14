@@ -5,6 +5,8 @@ import { SOURCE_TYPE_LABELS, type Source } from "@/types/source";
 import SourceFormDialog from "@/components/SourceFormDialog";
 
 type SourcesFieldProps = {
+  categoryId: string | null;
+  categoryName: string | null;
   selected: Source[];
   onChange: (sources: Source[]) => void;
 };
@@ -18,35 +20,50 @@ function SourceSummary({ source }: { source: Source }) {
   );
 }
 
-export default function SourcesField({ selected, onChange }: SourcesFieldProps) {
+export default function SourcesField({ categoryId, categoryName, selected, onChange }: SourcesFieldProps) {
   const [query, setQuery] = useState("");
-  const [results, setResults] = useState<Source[]>([]);
-  const [hasError, setHasError] = useState(false);
+  const [loadResult, setLoadResult] = useState<{
+    categoryId: string;
+    results: Source[];
+    hasError: boolean;
+  } | null>(null);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
 
   useEffect(() => {
+    if (!categoryId) return;
+
+    let ignore = false;
     const timer = setTimeout(async () => {
       try {
-        const response = await fetch(`/api/v1/sources?q=${encodeURIComponent(query.trim())}`, {
-          credentials: "include",
+        const params = new URLSearchParams({
+          q: query.trim(),
+          limit: "100",
+          categoryId,
         });
+        const response = await fetch(`/api/v1/sources?${params}`, { credentials: "include" });
 
+        if (ignore) return;
         if (!response.ok) {
-          setHasError(true);
+          setLoadResult({ categoryId, results: [], hasError: true });
           return;
         }
 
         const body: { items: Source[] } = await response.json();
-        setResults(body.items);
-        setHasError(false);
+        if (ignore) return;
+        setLoadResult({ categoryId, results: body.items, hasError: false });
       } catch {
-        setHasError(true);
+        if (!ignore) setLoadResult({ categoryId, results: [], hasError: true });
       }
     }, 300);
 
-    return () => clearTimeout(timer);
-  }, [query]);
+    return () => {
+      ignore = true;
+      clearTimeout(timer);
+    };
+  }, [categoryId, query]);
 
+  const results = loadResult?.categoryId === categoryId ? loadResult.results : [];
+  const hasError = loadResult?.categoryId === categoryId && loadResult.hasError;
   const selectedIds = new Set(selected.map((source) => source.id));
   const available = results.filter((source) => !selectedIds.has(source.id));
 
@@ -60,7 +77,19 @@ export default function SourcesField({ selected, onChange }: SourcesFieldProps) 
 
   return (
     <fieldset className="my-3 flex flex-col items-center gap-3">
-      <legend className="mb-2 w-full text-center text-lg font-bold">Fuentes</legend>
+      <legend className="mb-2 w-full text-center text-lg font-bold">Fuentes de respaldo</legend>
+      <p className="w-full text-center text-sm text-slate-500">
+        Las fuentes de la categoría seleccionada están disponibles para este modelo. También podés agregar una fuente nueva.
+      </p>
+
+      {!categoryId && (
+        <p className="w-full text-center text-sm text-amber-700">
+          Elegí una categoría para cargar o consultar sus fuentes.
+        </p>
+      )}
+      {categoryId && categoryName && (
+        <p className="w-full text-center text-xs text-slate-500">Categoría: {categoryName}</p>
+      )}
 
       {selected.length === 0 ? (
         <p className="text-sm text-slate-500">Todavía no hay fuentes asociadas.</p>
@@ -116,17 +145,29 @@ export default function SourcesField({ selected, onChange }: SourcesFieldProps) 
           ))}
         </ul>
       )}
+      {categoryId && !hasError && results.length === 0 && (
+        <p className="text-sm text-slate-500">
+          {query.trim()
+            ? "No se encontraron fuentes para esa búsqueda en esta categoría."
+            : "Esta categoría todavía no tiene fuentes cargadas."}
+        </p>
+      )}
 
       <button
         type="button"
         onClick={() => setIsDialogOpen(true)}
+        disabled={!categoryId}
         className="text-sm font-semibold text-accent hover:underline"
       >
         + Nueva fuente
       </button>
 
       {isDialogOpen && (
-        <SourceFormDialog onClose={() => setIsDialogOpen(false)} onSelect={handleSourceCreated} />
+        <SourceFormDialog
+          categoryId={categoryId!}
+          onClose={() => setIsDialogOpen(false)}
+          onSelect={handleSourceCreated}
+        />
       )}
     </fieldset>
   );

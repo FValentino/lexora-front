@@ -188,6 +188,13 @@ async function main(): Promise<void> {
         };
         assert.equal(sourcesBody.items.some((item) => item.id === source.id), true);
 
+        const categorySourcesResponse = await getSources(
+            authenticatedRequest(`/api/v1/sources?categoryId=${reviewedModel.categoryId}`, adminToken),
+        );
+        assert.equal(categorySourcesResponse.status, 200);
+        const categorySourcesBody = await categorySourcesResponse.json() as { items: SourceItem[] };
+        assert.equal(categorySourcesBody.items.some((item) => item.id === source.id), true);
+
         const sourceResponse = await getSource(
             authenticatedRequest(`/api/v1/sources/${source.id}`, adminToken),
             { params: Promise.resolve({ sourceId: source.id }) },
@@ -199,7 +206,7 @@ async function main(): Promise<void> {
         console.log("ML-07 local read-path smoke test passed.");
         console.log("- Login, authentication requirement, and private-model access control");
         console.log("- Catalogs, list filters, pagination, and private visibility");
-        console.log("- Detail, reviewer name, associated and individual sources");
+        console.log("- Detail, reviewer name, associated sources, and category source inheritance");
     } finally {
         if (AppDataSource.isInitialized) {
             await AppDataSource.destroy();

@@ -1,113 +1,89 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { getCurrentUser } from "@/backend/features/auth/services/auth.service";
-import { getSources } from "@/backend/domain/sources/services/sources.service";
-import { ensureDataSource } from "@/backend/shared/config/ensure-data-source";
+import { getSources, createSource } from "@/backend/domain/sources/services/sources.service";
+import { createSourceSchema } from "@/backend/domain/sources/schemas/sources.schema";
 import { parsePagination } from "@/backend/shared/utils/pagination";
+import { apiError, requireApiPrincipal } from "../_api-http";
+import { errorResponse, readJsonBody, validationError } from "../auth/_auth-http";
 import { z } from "zod";
-import { sources } from "@/mocks/sources";
-import { SOURCE_TYPE_LABELS, type Source, type SourceInput } from "@/types/source";
-import { errorResponse, requireSession } from "../auth/_auth-http";
 
 const SOURCE_TYPES = ["legislacion", "jurisprudencia", "doctrina", "link", "bibliografia"] as const;
 
 const sourceFiltersSchema = z.object({
   type: z.enum(SOURCE_TYPES).optional(),
   q: z.string().trim().optional(),
+  categoryId: z.uuid().optional(),
 });
 
 export async function GET(request: NextRequest): Promise<NextResponse> {
+  const auth = await requireApiPrincipal(request);
+  if (!auth.ok) return auth.response;
+
+  const { searchParams } = request.nextUrl;
+  const filters = sourceFiltersSchema.safeParse({
+    type: searchParams.get("type") || undefined,
+    q: searchParams.get("q") ?? undefined,
+    categoryId: searchParams.get("categoryId") || undefined,
+  });
+
+  if (!filters.success) {
+    return errorResponse(
+      422,
+      "VALIDATION_ERROR",
+      "Los filtros de fuente no son válidos",
+      filters.error.issues.map((issue) => ({
+        field: issue.path.join("."),
+        message: issue.message,
+      })),
+    );
+  }
+
+  const { page, limit } = parsePagination({
+    page: searchParams.get("page") ?? undefined,
+    limit: searchParams.get("limit") ?? undefined,
+  });
+
   try {
-    await ensureDataSource();
-
-    const auth = await requireSession(request);
-    if (!auth.ok) {
-      return auth.response;
-    }
-
-    const currentUser = await getCurrentUser(auth.userId);
-    const searchParams = request.nextUrl.searchParams;
-    const filters = sourceFiltersSchema.safeParse({
-      type: searchParams.get("type") || undefined,
-      q: searchParams.get("q") ?? undefined,
-    });
-
-    if (!filters.success) {
-      return errorResponse(
-        422,
-        "VALIDATION_ERROR",
-        "Invalid source filters",
-        filters.error.issues.map((issue) => ({
-          field: issue.path.join("."),
-          message: issue.message,
-        })),
-      );
-    }
-
-    const { page, limit } = parsePagination({
-      page: searchParams.get("page") ?? undefined,
-      limit: searchParams.get("limit") ?? undefined,
-    });
     const result = await getSources({
       ...filters.data,
       page,
       limit,
-      principal: {
-        userId: currentUser.id,
-        isPlatformAdmin: currentUser.is_platform_admin,
-      },
+      principal: auth.principal,
     });
 
-    return NextResponse.json(result);
+    return NextResponse.json({ ...result, data: result });
   } catch (error) {
-    if (error instanceof Error && error.message === "Usuario no encontrado") {
-      return errorResponse(401, "UNAUTHORIZED", "La sesión ya no es válida");
-    }
-
-    console.error(error);
-    return errorResponse(500, "INTERNAL_SERVER_ERROR", "Error al obtener las fuentes");
+    return apiError(error, "Error al obtener las fuentes");
   }
 }
 
-function normalizeUrl(url: string) {
-  return url.trim().toLowerCase().replace(/\/+$/, "");
-}
+export async function POST(request: NextRequest): Promise<NextResponse> {
+  const auth = await requireApiPrincipal(request);
+  if (!auth.ok) return auth.response;
 
-export async function POST(request: Request) {
-  const body: SourceInput = await request.json();
+  const body = await readJsonBody(request);
+  if (!body.ok) return body.response;
 
-  if (!body.title || !(body.type in SOURCE_TYPE_LABELS)) {
-    return NextResponse.json(
-      { error: { code: "VALIDATION_ERROR", message: "Title and a valid type are required" } },
-      { status: 400 }
-    );
-  }
+  const parsed = createSourceSchema.safeParse(body.data);
+  if (!parsed.success) return validationError(parsed.error);
 
-  if (body.url) {
-    const url = normalizeUrl(body.url);
-    const existing = sources.find((source) => source.url !== null && normalizeUrl(source.url) === url);
+  try {
+    const result = await createSource({
+      ...parsed.data,
+      userId: auth.principal.userId,
+      principal: auth.principal,
+    });
 
-    if (existing) {
-      return NextResponse.json(
-        { error: { code: "SOURCE_EXISTS", message: "A source with that URL already exists" }, existing },
-        { status: 409 }
-      );
+    if ("exists" in result && result.exists) {
+      return errorResponse(409, "SOURCE_EXISTS", "Ya existe una fuente con esa URL", {
+        existing: result.source,
+      });
     }
+    if ("invalidCategory" in result) {
+      return errorResponse(422, "VALIDATION_ERROR", "La categoría seleccionada no existe");
+    }
+
+    return NextResponse.json({ data: result }, { status: 201 });
+  } catch (error) {
+    return apiError(error, "Error al crear la fuente");
   }
-
-  const newSource: Source = {
-    id: crypto.randomUUID(),
-    type: body.type,
-    title: body.title,
-    issuer: body.issuer ?? null,
-    url: body.url ?? null,
-    jurisdictionId: body.jurisdictionId ?? null,
-    publishedAt: body.publishedAt ?? null,
-    notes: body.notes ?? null,
-    visibility: "institution",
-    createdAt: new Date().toISOString(),
-  };
-
-  sources.push(newSource);
-
-  return NextResponse.json({ data: newSource }, { status: 201 });
 }

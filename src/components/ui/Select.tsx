@@ -12,6 +12,7 @@ type SelectProps = {
 	defaultValue?: string;
 	disabled?: boolean;
 	error?: string;
+	onChange?: React.ChangeEventHandler<HTMLSelectElement>;
 };
 
 export default function Select({
@@ -23,6 +24,7 @@ export default function Select({
 	defaultValue,
 	disabled,
 	error,
+	onChange,
 }: SelectProps) {
 	const errorId = `${name}-error`;
 
@@ -38,6 +40,7 @@ export default function Select({
 				required={required}
 				defaultValue={defaultValue ?? ""}
 				disabled={disabled}
+				onChange={onChange}
 				aria-invalid={error ? true : undefined}
 				aria-describedby={error ? errorId : undefined}
 			>

@@ -7,7 +7,7 @@ import { errorResponse, requireSession } from "../../auth/_auth-http";
 
 export async function GET(
   request: NextRequest,
-  context: RouteContext<"/api/v1/sources/[sourceId]">,
+  context: { params: Promise<{ sourceId: string }> },
 ): Promise<NextResponse> {
   try {
     await ensureDataSource();

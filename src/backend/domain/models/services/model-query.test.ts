@@ -23,6 +23,9 @@ test("members only see institution models plus their own private models", () => 
         true
     );
     assert.deepEqual(sql.count.values, [member.userId]);
+    assert.match(sql.list.text, /m\.category_id AS "categoryId"/);
+    assert.match(sql.list.text, /m\.jurisdiction_id AS "jurisdictionId"/);
+    assert.match(sql.list.text, /m\.updated_at AS "updatedAt"/);
 });
 
 test("filters keep insertion order in placeholders and values", () => {
@@ -85,6 +88,15 @@ test("visibility filters narrow the list without extra params", () => {
 
     assert.equal(sql.count.text.includes("m.visibility = 'private'"), true);
     assert.deepEqual(sql.count.values, [member.userId]);
+});
+
+test("library section is filtered in both count and list queries", () => {
+    const sql = buildModelListSql(member, { ...baseFilters, libraryKind: "tramite" });
+
+    assert.match(sql.count.text, /m\.library_kind = \$2/);
+    assert.match(sql.list.text, /m\.library_kind AS "libraryKind"/);
+    assert.deepEqual(sql.count.values, [member.userId, "tramite"]);
+    assert.deepEqual(sql.list.values, [member.userId, "tramite", 10, 0]);
 });
 
 test("model source visibility starts at parameter 2", () => {

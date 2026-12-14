@@ -1,18 +1,19 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { getCategories } from "@/backend/domain/categories/services/categories.service";
-import { ensureDataSource } from "@/backend/shared/config/ensure-data-source";
+import { createCategory, getCategories } from "@/backend/domain/categories/services/categories.service";
+import { createCategorySchema } from "@/backend/domain/categories/schemas/categories.schema";
+import { apiError, requireApiPrincipal } from "../_api-http";
 import { z } from "zod";
-import { errorResponse, requireSession } from "../auth/_auth-http";
+import { errorResponse, readJsonBody, validationError } from "../auth/_auth-http";
+
+function forbidden() {
+  return errorResponse(403, "FORBIDDEN", "No tenés permisos para gestionar categorías");
+}
 
 export async function GET(request: NextRequest): Promise<NextResponse> {
+  const auth = await requireApiPrincipal(request);
+  if (!auth.ok) return auth.response;
+
   try {
-    await ensureDataSource();
-
-    const auth = await requireSession(request);
-    if (!auth.ok) {
-      return auth.response;
-    }
-
     const searchParams = request.nextUrl.searchParams;
     const parentId = searchParams.get("parentId") || undefined;
     if (parentId && !z.uuid().safeParse(parentId).success) {
@@ -28,7 +29,39 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
 
     return NextResponse.json({ items });
   } catch (error) {
-    console.error(error);
-    return errorResponse(500, "INTERNAL_SERVER_ERROR", "Error al obtener las categorías");
+    return apiError(error, "Error al obtener las categorías");
+  }
+}
+
+export async function POST(request: NextRequest): Promise<NextResponse> {
+  const auth = await requireApiPrincipal(request);
+  if (!auth.ok) return auth.response;
+  if (!auth.principal.isPlatformAdmin) return forbidden();
+
+  const body = await readJsonBody(request);
+  if (!body.ok) return body.response;
+
+  const parsed = createCategorySchema.safeParse(body.data);
+  if (!parsed.success) return validationError(parsed.error);
+
+  try {
+    const category = await createCategory(parsed.data);
+
+    return NextResponse.json(category, { status: 201 });
+  } catch (error) {
+    if (!(error instanceof Error)) return apiError(error, "Error al crear la categoría");
+
+    if (error.message === "CATEGORY_SLUG_ALREADY_EXISTS") {
+      return errorResponse(409, error.message, "Ya existe una categoría con ese slug");
+    }
+    if (
+      error.message === "CATEGORY_PARENT_NOT_FOUND" ||
+      error.message === "MAX_DEPTH_EXCEEDED" ||
+      error.message === "CATEGORY_CYCLE_DETECTED"
+    ) {
+      return errorResponse(422, error.message, "La categoría padre no es válida");
+    }
+
+    return apiError(error, "Error al crear la categoría");
   }
 }

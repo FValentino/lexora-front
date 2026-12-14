@@ -212,6 +212,15 @@ async function seed(): Promise<void> {
             [reviewedModel.rows[0].id, source.rows[0].id],
         );
 
+        await client.query(
+            `
+            INSERT INTO public.category_sources (category_id, source_id)
+            VALUES ($1, $2)
+            ON CONFLICT DO NOTHING
+            `,
+            [rootCategoryId, source.rows[0].id],
+        );
+
         await client.query("COMMIT");
         console.log("Fixtures sintéticos ML-07 listos en la base local.");
     } catch (error) {

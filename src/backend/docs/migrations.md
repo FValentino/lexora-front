@@ -22,6 +22,18 @@ The goal: any teammate can create, apply, or revert a schema change without gues
 
 Always review the generated file before writing SQL. The generator only creates a skeleton.
 
+## Reset the local database with demo data
+
+Demo fixtures are data, not a schema migration. To clear application data in the local development database and reload synthetic records, run:
+
+```bash
+DEMO_DATA_RESET_CONFIRM=true pnpm seed:demo-reset
+```
+
+The command refuses to run outside `development`, against anything other than `localhost`/`127.0.0.1:5433`, or when storage is not local. It requires at least one active user and preserves user rows and their jurisdiction assignments. It clears existing cases, documents, models, sources, categories, search logs, and AI usage, then creates two synthetic cases, one synthetic model, a selectable-text PDF source, an intentionally unconsulted Wikipedia link, and one synthetic case PDF. It also removes local storage objects belonging to the cleared records.
+
+Run `pnpm migration:run` first. If the local database has no active user, create the development accounts with `pnpm seed:users` before running the reset. All generated legal content is fictional and intended only for local testing.
+
 ## New migrations are discovered automatically
 
 `AppDataSource` registers every file in `src/migrations` that matches the migration glob, so `migration:create` and `migration:run` no longer drift apart. A generated file is visible to `migration:run` in the same working directory, with no manual import.
@@ -31,6 +43,8 @@ The flow is: create the skeleton, write `up()` and `down()`, run it on a develop
 `00000000000003_model_search_vector.ts` adds the stored Spanish `search_vector` column to models and replaces the expression index with a GIN index on that column. PostgreSQL keeps the vector current when searchable model fields change.
 
 `00000000000004_search_log_filters.ts` adds a JSONB `filters` column to no-results search logs. Its `down()` removes the column and its recorded filter data.
+
+`00000000000009_model_templates.ts` adds private storage metadata for reusable trámite templates. Apply pending migrations before using template uploads or downloads.
 
 Reverting is destructive by design. `migrate.ts` refuses `undo` in production and refuses it without `--confirm` (or `MIGRATION_UNDO_CONFIRM=true`), because the baseline `down()` drops every application table.
 

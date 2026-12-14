@@ -1,15 +1,13 @@
-import EmptyState from "@/components/ui/EmptyState";
-import { DocumentIcon } from "@/components/icons";
+import DocumentsOverview from "@/components/DocumentsOverview";
 
 export default function DocumentsPage() {
-    return(
-        <>
-            <h1 className="text-2xl md:text-3xl font-bold mb-4">Documentos</h1>
-            <EmptyState
-                title="Todavía no hay documentos"
-                description="Los documentos que se suban o se generen desde un caso se van a listar acá."
-                icon={<DocumentIcon />}
-            />
-        </>
-    );
+  return (
+    <>
+      <h1 className="mb-2 text-2xl font-bold md:text-3xl">Documentos</h1>
+      <p className="mb-4 text-slate-600">
+        Archivos PDF asociados a los casos en los que participás.
+      </p>
+      <DocumentsOverview />
+    </>
+  );
 }

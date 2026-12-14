@@ -4,6 +4,7 @@ import type { Principal, Visibility } from "../../../shared/authorization/author
 import { canRead, canWrite } from "../../../shared/authorization/authorization.service";
 import { buildModelListSql, sourceVisibilityForModel } from "./model-query";
 import type { ModelSort, ReviewStatus } from "./model-query";
+import type { LibraryKind } from "@/types/model";
 
 interface GetModelsParams {
     userId: string;
@@ -16,14 +17,17 @@ interface GetModelsParams {
     reviewStatus?: ReviewStatus;
     visibility?: Visibility;
     sort?: ModelSort;
+    libraryKind?: LibraryKind;
 }
 
 interface CreateModelData {
+    id?: string;
     title: string;
     slug: string;
     summary: string;
     purpose: string;
     contentMd: string;
+    libraryKind?: LibraryKind;
     whenToUse?: string | null;
     limitations?: string | null;
     requirements?: string | null;
@@ -31,6 +35,23 @@ interface CreateModelData {
     visibility?: Visibility;
     categoryId?: string | null;
     jurisdictionId?: string | null;
+    templateFileId?: string | null;
+    templateStorageKey?: string | null;
+    templateFileName?: string | null;
+    templateContentType?: string | null;
+    templateSizeBytes?: number | null;
+}
+
+export interface ModelTemplateMetadata {
+    templateFileId: string;
+    templateStorageKey: string;
+    templateFileName: string;
+    templateContentType: string;
+    templateSizeBytes: number;
+}
+
+export interface StoredModelTemplate extends ModelTemplateMetadata {
+    modelId: string;
 }
 
 interface UpdateModelData {
@@ -39,6 +60,8 @@ interface UpdateModelData {
     summary?: string;
     purpose?: string;
     contentMd?: string;
+    libraryKind?: LibraryKind;
+    visibility?: Visibility;
     whenToUse?: string | null;
     limitations?: string | null;
     requirements?: string | null;
@@ -55,6 +78,24 @@ function toPrincipal(userId: string, isPlatformAdmin: boolean): Principal {
 
 function modelAccessResource(model: Model) {
     return { visibility: model.visibility, ownerId: model.createdBy };
+}
+
+function postgresErrorCode(error: unknown): string | undefined {
+    if (typeof error !== "object" || error === null || !("driverError" in error)) {
+        return undefined;
+    }
+
+    const driverError = error.driverError;
+    if (
+        typeof driverError !== "object" ||
+        driverError === null ||
+        !("code" in driverError) ||
+        typeof driverError.code !== "string"
+    ) {
+        return undefined;
+    }
+
+    return driverError.code;
 }
 
 async function findWritableModel(modelId: string, principal: Principal): Promise<Model> {
@@ -130,6 +171,10 @@ export async function getModelById(modelId: string, userId: string, isPlatformAd
             s.title,
             s.issuer,
             s.url,
+            s.file_name AS "fileName",
+            s.content_type AS "contentType",
+            s.size_bytes AS "sizeBytes",
+            s.status,
             s.jurisdiction_id AS "jurisdictionId",
             s.published_at AS "publishedAt",
             s.reviewed_at AS "reviewedAt",
@@ -140,6 +185,7 @@ export async function getModelById(modelId: string, userId: string, isPlatformAd
         FROM public.model_sources ms
         INNER JOIN public.sources s ON s.id = ms.source_id
         WHERE ms.model_id = $1
+          AND s.status = 'disponible'
           AND ${sourceVisibility.clause}
         ORDER BY ms.created_at DESC
         `,
@@ -151,11 +197,58 @@ export async function getModelById(modelId: string, userId: string, isPlatformAd
             [model.reviewedBy],
         )
         : [];
+    const authorRows: Array<{ fullName: string }> = model.createdBy
+        ? await AppDataSource.query(
+            `SELECT full_name AS "fullName" FROM public.users WHERE id = $1`,
+            [model.createdBy],
+        )
+        : [];
+
+    const {
+        templateFileId: omittedTemplateFileId,
+        templateStorageKey: omittedTemplateStorageKey,
+        ...publicModel
+    } = model;
+    void omittedTemplateFileId;
+    void omittedTemplateStorageKey;
 
     return {
-        ...model,
+        ...publicModel,
         reviewerName: reviewerRows[0]?.fullName ?? null,
+        authorName: authorRows[0]?.fullName ?? null,
         sources
+    };
+}
+
+export async function getModelTemplate(
+    modelId: string,
+    userId: string,
+    isPlatformAdmin: boolean,
+): Promise<StoredModelTemplate> {
+    const principal = toPrincipal(userId, isPlatformAdmin);
+    const model = await modelRepository.findOneBy({ id: modelId });
+
+    if (!model || !canRead(principal, modelAccessResource(model))) {
+        throw new Error("MODEL_NOT_FOUND");
+    }
+    if (
+        model.libraryKind !== "tramite" ||
+        !model.templateFileId ||
+        !model.templateStorageKey ||
+        !model.templateFileName ||
+        !model.templateContentType ||
+        !model.templateSizeBytes
+    ) {
+        throw new Error("MODEL_TEMPLATE_NOT_FOUND");
+    }
+
+    return {
+        modelId: model.id,
+        templateFileId: model.templateFileId,
+        templateStorageKey: model.templateStorageKey,
+        templateFileName: model.templateFileName,
+        templateContentType: model.templateContentType,
+        templateSizeBytes: model.templateSizeBytes,
     };
 }
 
@@ -168,12 +261,13 @@ export async function createModel(data: CreateModelData, userId: string) {
         });
 
         return await modelRepository.save(model);
-    } catch (error: any) {
-        if (error.driverError?.code === "23505") {
+    } catch (error) {
+        const code = postgresErrorCode(error);
+        if (code === "23505") {
             throw new Error("MODEL_SLUG_ALREADY_EXISTS");
         }
 
-        if (error.driverError?.code === "23503") {
+        if (code === "23503") {
             throw new Error("MODEL_REFERENCE_NOT_FOUND");
         }
 
@@ -188,17 +282,46 @@ export async function updateModel(modelId: string, data: UpdateModelData, userId
     try {
         modelRepository.merge(model, data);
         return await modelRepository.save(model);
-    } catch (error: any) {
-        if (error.driverError?.code === "23505") {
+    } catch (error) {
+        const code = postgresErrorCode(error);
+        if (code === "23505") {
             throw new Error("MODEL_SLUG_ALREADY_EXISTS");
         }
 
-        if (error.driverError?.code === "23503") {
+        if (code === "23503") {
             throw new Error("MODEL_REFERENCE_NOT_FOUND");
         }
 
         throw error;
     }
+}
+
+export async function replaceModelTemplate(params: {
+    modelId: string;
+    userId: string;
+    isPlatformAdmin: boolean;
+    contentMd: string;
+    template: ModelTemplateMetadata;
+    modelData?: UpdateModelData;
+}): Promise<Pick<Model, "templateFileId" | "templateStorageKey">> {
+    const principal = toPrincipal(params.userId, params.isPlatformAdmin);
+    const model = await findWritableModel(params.modelId, principal);
+    if (model.libraryKind !== "tramite") throw new Error("MODEL_TEMPLATE_NOT_SUPPORTED");
+
+    const previous = {
+        templateFileId: model.templateFileId,
+        templateStorageKey: model.templateStorageKey,
+    };
+
+    modelRepository.merge(model, { ...params.modelData, contentMd: params.contentMd });
+    model.templateFileId = params.template.templateFileId;
+    model.templateStorageKey = params.template.templateStorageKey;
+    model.templateFileName = params.template.templateFileName;
+    model.templateContentType = params.template.templateContentType;
+    model.templateSizeBytes = params.template.templateSizeBytes;
+    await modelRepository.save(model);
+
+    return previous;
 }
 
 export async function updateModelVisibility(modelId: string, visibility: Visibility, userId: string, isPlatformAdmin: boolean) {

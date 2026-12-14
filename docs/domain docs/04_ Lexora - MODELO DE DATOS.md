@@ -1,8 +1,9 @@
 # **Lexora — Modelo de Datos**
 
-**Versión:** v4
-**Fecha:** 22/10/2026
-**Documentos relacionados:** `00_ Lexora - ALCANCE Y DECISIONES.md`, `05_ Lexora - DECISIONES.md`
+**Versión:** v5
+**Fecha:** 14/12/2026
+**Estado:** Modelo físico actualizado con las migraciones implementadas
+**Documentos relacionados:** `02_ Lexora - ERS.md`, `00_ Lexora - ALCANCE Y DECISIONES.md`, `05_ Lexora - DECISIONES.md`
 
 ---
 
@@ -13,6 +14,8 @@
 3. **Los documentos con caso heredan su visibilidad.** No tienen permisos propios.
 4. **El almacenamiento está desacoplado de la base.** La base guarda metadatos; el archivo vive en el almacenamiento de objetos.
 5. **Contenido del modelo en Markdown.** Permite exportar a DOCX y a texto sin perder estructura.
+6. **Las categorías pueden asociarse directamente a fuentes.** La asociación deriva inicialmente de los modelos, pero permite indexación y navegación independiente.
+7. **El uso de IA se registra por eventos.** Se almacena consumo reservado y efectivo sin guardar el texto de la consulta ni de la respuesta.
 
 ---
 
@@ -28,6 +31,8 @@
 │ full_name        │        │ slug (UQ)        │  │
 │ is_platform_admin│        │ kind             │  │
 │ is_active        │        │ created_at       │  │
+│ jurisdiction_id  │
+│ session_version  │        │ created_at       │  │
 │ created_at       │        └────────┬─────────┘  │
 └────────┬─────────┘                 │            │
          │                           │            │
@@ -47,6 +52,9 @@
 │ requirements             │             │
 │ documentation            │             │
 │ content_md               │             │
+│ library_kind             │
+│ template_*               │
+│ search_vector            │             │
 │ visibility               │             │
 │ category_id (FK)         │─────────────┘
 │ jurisdiction_id (FK)     │
@@ -67,6 +75,11 @@
 │ created_at       │         │ title            │
 └──────────────────┘         │ issuer           │
                              │ url              │
+                             │ storage_key      │
+                             │ file_name        │
+                             │ content_type     │
+                             │ size_bytes       │
+                             │ status           │
                              │ jurisdiction_id  │
                              │ published_at     │
                              │ reviewed_at      │
@@ -94,27 +107,35 @@
 │        documents         │
 ├──────────────────────────┤
 │ id (PK)                  │
-│ case_id (FK, nullable)   │
+│ case_id (FK)             │
 │ storage_key (UQ)         │
-│ original_filename        │
-│ mime_type                │
+│ file_name                │
+│ content_type             │
 │ size_bytes               │
 │ status                   │
 │ uploaded_by (FK users)   │
 │ created_at               │
+│ updated_at               │
 └──────────────────────────┘
 
 ┌──────────────────┐   ┌──────────────────────┐
-│   search_logs    │   │   ai_interactions    │
+│   search_logs    │   │   ai_usage_events    │
 ├──────────────────┤   ├──────────────────────┤
 │ id (PK)          │   │ id (PK)              │
 │ query            │   │ user_id (FK)         │
-│ results_count    │   │ kind                 │
-│ user_id (FK)     │   │ model_id (FK null)   │
-│ created_at       │   │ tokens_in            │
-└──────────────────┘   │ tokens_out           │
-                       │ created_at           │
-                       └──────────────────────┘
+│ filters          │   │ requested_at         │
+│ results_count    │   │ usage_date           │
+│ user_id (FK)     │   │ reserved_tokens      │
+│ created_at       │   │ used_tokens (null)   │
+└──────────────────┘   └──────────────────────┘
+
+┌────────────────────┐
+│  category_sources  │
+├────────────────────┤
+│ category_id (FK,PK)│
+│ source_id (FK,PK)  │
+│ created_at         │
+└────────────────────┘
 ```
 
 ---
@@ -131,6 +152,8 @@
 | `full_name` | varchar(150) | NOT NULL | Nombre completo |
 | `is_platform_admin` | boolean | NOT NULL, default `false` | Administrador del sistema |
 | `is_active` | boolean | NOT NULL, default `true` | Permite desactivar sin borrar |
+| `jurisdiction_id` | uuid | FK → `jurisdictions.id`, nullable | Jurisdicción principal del usuario |
+| `session_version` | int | NOT NULL, default `0` | Versión utilizada para invalidar sesiones al cambiar credenciales o permisos |
 | `created_at` | timestamptz | NOT NULL, default `now()` | Alta |
 
 **Índices:** `users_email_key` (UNIQUE).
@@ -183,6 +206,13 @@
 | `requirements` | text | nullable | Requisitos del procedimiento |
 | `documentation` | text | nullable | Documentación necesaria |
 | `content_md` | text | NOT NULL | Cuerpo del modelo en Markdown |
+| `library_kind` | varchar(20) | NOT NULL, default `modelo` | `modelo` \| `tramite` \| `reporte` |
+| `template_file_id` | uuid | UNIQUE, nullable | Identificador del archivo adjunto de plantilla |
+| `template_storage_key` | text | UNIQUE, nullable | Clave del archivo de plantilla |
+| `template_file_name` | varchar(255) | nullable | Nombre original de la plantilla |
+| `template_content_type` | varchar(100) | nullable | MIME permitido: DOCX, PDF o texto plano |
+| `template_size_bytes` | integer | nullable | Tamaño de la plantilla, máximo 10 MB |
+| `search_vector` | tsvector | GENERATED ALWAYS, STORED | Vector full-text mantenido por PostgreSQL |
 | `visibility` | varchar(20) | NOT NULL, default `institution` | `institution` \| `private` |
 | `category_id` | uuid | FK → `categories.id`, nullable | Clasificación |
 | `jurisdiction_id` | uuid | FK → `jurisdictions.id`, nullable | Ámbito de aplicación |
@@ -196,11 +226,12 @@
 **Índices:**
 
 - `models_slug_key` (UNIQUE).
-- Índice GIN sobre `to_tsvector('spanish', title || ' ' || summary || ' ' || purpose || ' ' || content_md)`.
+- Índice GIN sobre `search_vector`, generado automáticamente en español.
 - Índice sobre `(visibility, status)`.
 - Índice sobre `category_id` y `jurisdiction_id`.
 
 **Regla de negocio:** un contenido con `status <> 'revisado'` se muestra con la indicación de que no fue validado. La carga nunca implica validación (RN-04).
+**Regla de plantilla:** una plantilla solo puede existir para `library_kind = 'tramite'`. Sus metadatos deben estar completos o ser todos nulos.
 
 ---
 
@@ -213,6 +244,11 @@
 | `title` | varchar(300) | NOT NULL | Título de la fuente |
 | `issuer` | varchar(200) | nullable | Organismo, autor o institución |
 | `url` | text | nullable | Enlace de consulta |
+| `storage_key` | text | UNIQUE, nullable | Clave de archivo asociado en almacenamiento |
+| `file_name` | varchar(255) | nullable | Nombre original del archivo asociado |
+| `content_type` | varchar(100) | nullable | Tipo MIME del archivo asociado |
+| `size_bytes` | integer | nullable | Tamaño del archivo asociado, máximo 10 MB |
+| `status` | varchar(20) | NOT NULL, default `disponible` | `pendiente` \| `disponible` |
 | `jurisdiction_id` | uuid | FK → `jurisdictions.id`, nullable | Ámbito |
 | `published_at` | date | nullable | Fecha de publicación |
 | `reviewed_at` | timestamptz | nullable | Última verificación dentro de la plataforma |
@@ -236,6 +272,21 @@ Tabla intermedia de la relación N:M entre modelos y fuentes.
 | `created_at` | timestamptz | NOT NULL | Asociación |
 
 **PK compuesta:** `(model_id, source_id)`.
+
+---
+
+### **3.6.1. `category_sources`**
+
+Relación N:M que permite asociar una fuente directamente con una categoría y optimizar la navegación por biblioteca.
+
+| Columna | Tipo | Restricciones | Descripción |
+| --- | --- | --- | --- |
+| `category_id` | uuid | FK → `categories.id` ON DELETE CASCADE, PK | Categoría |
+| `source_id` | uuid | FK → `sources.id` ON DELETE CASCADE, PK | Fuente |
+| `created_at` | timestamptz | NOT NULL | Asociación |
+
+**PK compuesta:** `(category_id, source_id)`.
+**Indexación inicial:** la migración copia las relaciones existentes desde `model_sources` para modelos con categoría.
 
 ---
 
@@ -279,17 +330,18 @@ ACL explícita por caso.
 | Columna | Tipo | Restricciones | Descripción |
 | --- | --- | --- | --- |
 | `id` | uuid | PK | Identificador |
-| `case_id` | uuid | FK → `cases.id` ON DELETE CASCADE, nullable | Caso al que pertenece |
+| `case_id` | uuid | FK → `cases.id` ON DELETE CASCADE, NOT NULL | Caso al que pertenece |
 | `storage_key` | text | UNIQUE, NOT NULL | Clave del objeto en el almacenamiento |
-| `original_filename` | varchar(255) | NOT NULL | Nombre original |
-| `mime_type` | varchar(100) | NOT NULL | Tipo MIME |
-| `size_bytes` | bigint | NOT NULL | Tamaño |
+| `file_name` | varchar(255) | NOT NULL | Nombre original |
+| `content_type` | varchar(100) | NOT NULL | Tipo MIME |
+| `size_bytes` | integer | NOT NULL, rango `1..10485760` | Tamaño máximo 10 MB |
 | `status` | varchar(20) | NOT NULL, default `disponible` | `pendiente` \| `disponible` \| `eliminado` |
 | `uploaded_by` | uuid | FK → `users.id`, NOT NULL | Quién subió |
 | `created_at` | timestamptz | NOT NULL | Alta |
+| `updated_at` | timestamptz | NOT NULL | Última actualización |
 
-**Índices:** `documents_storage_key_key` (UNIQUE), índice sobre `case_id`.
-**Regla de visibilidad:** si `case_id` no es nulo, el acceso se deriva de `case_members`. Si es nulo, solo accede `uploaded_by`.
+**Índices:** `storage_key` UNIQUE e índice compuesto `(case_id, status, created_at DESC)`.
+**Regla de visibilidad:** el acceso se deriva de `case_members`. No existe documento sin caso en el modelo físico actual.
 
 ---
 
@@ -300,6 +352,7 @@ ACL explícita por caso.
 | `id` | uuid | PK | Identificador |
 | `query` | varchar(300) | NOT NULL | Término buscado |
 | `results_count` | int | NOT NULL | Cantidad de resultados |
+| `filters` | jsonb | NOT NULL, default `'{}'` | Filtros aplicados a la búsqueda |
 | `user_id` | uuid | FK → `users.id`, nullable | Quién buscó |
 | `created_at` | timestamptz | NOT NULL | Alta |
 
@@ -307,17 +360,18 @@ ACL explícita por caso.
 
 ---
 
-### **3.11. `ai_interactions`**
+### **3.11. `ai_usage_events`**
 
 | Columna | Tipo | Restricciones | Descripción |
 | --- | --- | --- | --- |
-| `id` | uuid | PK | Identificador |
-| `user_id` | uuid | FK → `users.id`, NOT NULL | Usuario |
-| `kind` | varchar(20) | NOT NULL | `explain` \| `adapt` \| `ask` |
-| `model_id` | uuid | FK → `models.id`, nullable | Modelo de referencia |
-| `tokens_in` | int | nullable | Tokens de entrada |
-| `tokens_out` | int | nullable | Tokens de salida |
-| `created_at` | timestamptz | NOT NULL | Alta |
+| `id` | bigint | PK, identity | Identificador |
+| `user_id` | uuid | FK → `users.id` ON DELETE CASCADE, NOT NULL | Usuario |
+| `requested_at` | timestamptz | NOT NULL, default `now()` | Momento de la solicitud |
+| `usage_date` | date | NOT NULL | Fecha usada para límites diarios |
+| `reserved_tokens` | integer | NOT NULL, `>= 0` | Consumo reservado antes de la llamada |
+| `used_tokens` | integer | nullable, `>= 0` | Consumo efectivo informado por el proveedor |
+
+**Índices:** `(user_id, requested_at)` y `(user_id, usage_date)`.
 
 > **Privacidad:** se registran metadatos de uso únicamente. **No se almacena el texto de las consultas ni las respuestas generadas.**
 
@@ -335,8 +389,7 @@ La autorización se implementa como **un único helper central** en la capa de s
 | `models` / `sources` con `visibility = private` | `created_by` | `created_by` |
 | `cases` | Miembro en `case_members` | `owner` del caso |
 | Membresía de un caso | Miembro del caso | `owner` del caso |
-| `documents` con `case_id` | Miembro del caso | Miembro del caso (subida); `owner` o uploader (borrado) |
-| `documents` sin `case_id` | `uploaded_by` | `uploaded_by` |
+| `documents` | Miembro del caso | Miembro del caso (subida); `owner` o uploader (borrado) |
 | Usuarios | `platform_admin` o el propio usuario | `platform_admin` |
 
 > **El `platform_admin` no accede a casos de los que no es miembro.** Decisión deliberada. Ver `05_ DECISIONES.md`, ADR-004.
@@ -362,18 +415,15 @@ Orden de ejecución. Cada migración es reversible.
 
 | # | Migración | Contenido |
 | --- | --- | --- |
-| 001 | `enable-extensions` | `pgcrypto` para `gen_random_uuid()` |
-| 002 | `create-users` | Tabla `users` |
-| 003 | `create-jurisdictions` | Tabla `jurisdictions` + seed de Corrientes |
-| 004 | `create-categories` | Tabla `categories` con auto-referencia |
-| 005 | `create-models` | Tabla `models` + índice GIN full-text |
-| 006 | `create-sources` | Tabla `sources` |
-| 007 | `create-model-sources` | Tabla intermedia N:M |
-| 008 | `create-cases` | Tabla `cases` |
-| 009 | `create-case-members` | Tabla `case_members` |
-| 010 | `create-documents` | Tabla `documents` |
-| 011 | `create-search-logs` | Tabla `search_logs` |
-| 012 | `create-ai-interactions` | Tabla `ai_interactions` |
+| 001 | `enable-uuid-extension` | Habilita `pgcrypto` para `gen_random_uuid()` |
+| 002 | `baseline-schema` | Jurisdicciones, usuarios, categorías, fuentes, casos, membresías, modelos y registros de búsqueda |
+| 003 | `model-search-vector` | Convierte el índice full-text en una columna `tsvector` almacenada |
+| 004 | `search-log-filters` | Agrega filtros JSONB a `search_logs` |
+| 005 | `documents` | Crea documentos asociados a casos y su índice por estado |
+| 006 | `category-sources` | Crea la relación N:M entre categorías y fuentes |
+| 007 | `library-resources` | Agrega tipos de biblioteca, metadatos de archivos y estado de fuentes |
+| 008 | `ai-usage` | Crea `ai_usage_events` y sus índices |
+| 009 | `model-templates` | Agrega metadatos de plantillas adjuntas a trámites |
 
 **Seed de desarrollo:**
 
@@ -393,11 +443,10 @@ Orden de ejecución. Cada migración es reversible.
 ```sql
 SELECT id, title, summary
 FROM models
-WHERE visibility = 'institution'
-  AND to_tsvector('spanish', title || ' ' || summary || ' ' || purpose || ' ' || content_md)
-      @@ plainto_tsquery('spanish', $1)
+WHERE (visibility = 'institution' OR created_by = $2)
+  AND search_vector @@ plainto_tsquery('spanish', $1)
 ORDER BY ts_rank(
-  to_tsvector('spanish', title || ' ' || summary || ' ' || purpose || ' ' || content_md),
+  search_vector,
   plainto_tsquery('spanish', $1)
 ) DESC
 LIMIT 20;
@@ -418,13 +467,11 @@ ORDER BY c.updated_at DESC;
 ```sql
 SELECT d.*
 FROM documents d
-LEFT JOIN case_members cm
-  ON cm.case_id = d.case_id AND cm.user_id = $2
+JOIN case_members cm
+  ON cm.case_id = d.case_id
+ AND cm.user_id = $2
 WHERE d.id = $1
-  AND (
-    (d.case_id IS NOT NULL AND cm.user_id IS NOT NULL)
-    OR (d.case_id IS NULL AND d.uploaded_by = $2)
-  );
+  AND d.status <> 'eliminado';
 ```
 
 Sin fila devuelta → **404**.

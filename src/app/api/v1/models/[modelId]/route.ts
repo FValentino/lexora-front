@@ -1,83 +1,87 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { ensureDataSource } from "@/backend/shared/config/ensure-data-source";
-import { getCurrentUser } from "@/backend/features/auth/services/auth.service";
-import { getModelById } from "@/backend/domain/models/services/models.service";
-import { models } from "@/mocks/models";
-import type { ModelInput } from "@/types/model";
-import { referencesExist } from "@/mocks/catalogs";
+import { getModelById, updateModel } from "@/backend/domain/models/services/models.service";
+import { updateModelSchema } from "@/backend/domain/models/schemas/models.schema";
+import { canWrite } from "@/backend/shared/authorization/authorization.service";
+import { apiError, requireApiPrincipal } from "../../_api-http";
+import { errorResponse, readJsonBody, validationError } from "../../auth/_auth-http";
 import { z } from "zod";
-import { errorResponse, requireSession } from "../../auth/_auth-http";
 
 type Context = {
   params: Promise<{ modelId: string }>;
 };
 
 function notFound() {
-  return NextResponse.json(
-    { error: { code: "MODEL_NOT_FOUND", message: "Model not found" } },
-    { status: 404 }
-  );
+  return errorResponse(404, "MODEL_NOT_FOUND", "Modelo no encontrado");
 }
 
 export async function GET(request: NextRequest, { params }: Context): Promise<NextResponse> {
+  const auth = await requireApiPrincipal(request);
+  if (!auth.ok) return auth.response;
+
+  const { modelId } = await params;
+  const parsedModelId = z.uuid().safeParse(modelId);
+  if (!parsedModelId.success) {
+    return errorResponse(400, "INVALID_MODEL_ID", "ID de modelo inválido");
+  }
+
   try {
-    await ensureDataSource();
+    const model = await getModelById(
+      parsedModelId.data,
+      auth.principal.userId,
+      auth.principal.isPlatformAdmin,
+    );
 
-    const auth = await requireSession(request);
+    const canEdit = canWrite(auth.principal, {
+      visibility: model.visibility,
+      ownerId: model.createdBy,
+    });
 
-    if (!auth.ok) {
-      return auth.response;
-    }
-
-    const currentUser = await getCurrentUser(auth.userId);
-    const { modelId } = await params;
-    const parsedModelId = z.uuid().safeParse(modelId);
-
-    if (!parsedModelId.success) {
-      return errorResponse(400, "INVALID_MODEL_ID", "ID de modelo inválido");
-    }
-
-    const model = await getModelById(parsedModelId.data, currentUser.id, currentUser.is_platform_admin);
-
-    return NextResponse.json(model);
+    return NextResponse.json({ ...model, canEdit });
   } catch (error) {
-    if (error instanceof Error && error.message === "MODEL_NOT_FOUND") {
-      return errorResponse(404, "MODEL_NOT_FOUND", "Modelo no encontrado");
-    }
-
-    if (error instanceof Error && error.message === "Usuario no encontrado") {
-      return errorResponse(401, "UNAUTHORIZED", "La sesión ya no es válida");
-    }
-
-    console.error(error);
-
-    return errorResponse(500, "INTERNAL_SERVER_ERROR", "Error al obtener el modelo");
+    if (error instanceof Error && error.message === "MODEL_NOT_FOUND") return notFound();
+    return apiError(error, "Error al obtener el modelo");
   }
 }
 
-export async function PATCH(request: Request, { params }: Context) {
+export async function PATCH(request: NextRequest, { params }: Context): Promise<NextResponse> {
+  const auth = await requireApiPrincipal(request);
+  if (!auth.ok) return auth.response;
+
   const { modelId } = await params;
-  const model = models.find((candidate) => candidate.id === modelId);
-
-  if (!model) return notFound();
-
-  const body: Partial<ModelInput> = await request.json();
-
-  if (body.slug && models.some((other) => other.slug === body.slug && other.id !== modelId)) {
-    return NextResponse.json(
-      { error: { code: "MODEL_SLUG_ALREADY_EXISTS", message: "A model with that slug already exists" } },
-      { status: 409 }
-    );
+  const parsedModelId = z.uuid().safeParse(modelId);
+  if (!parsedModelId.success) {
+    return errorResponse(400, "INVALID_MODEL_ID", "ID de modelo inválido");
   }
 
-  if (!referencesExist(body.categoryId, body.jurisdictionId)) {
-    return NextResponse.json(
-      { error: { code: "MODEL_REFERENCE_NOT_FOUND", message: "Category or jurisdiction not found" } },
-      { status: 422 }
+  const body = await readJsonBody(request);
+  if (!body.ok) return body.response;
+
+  const parsed = updateModelSchema.safeParse(body.data);
+  if (!parsed.success) return validationError(parsed.error);
+
+  try {
+    const model = await updateModel(
+      parsedModelId.data,
+      parsed.data,
+      auth.principal.userId,
+      auth.principal.isPlatformAdmin,
     );
+
+    return NextResponse.json(model);
+  } catch (error) {
+    if (!(error instanceof Error)) return apiError(error, "Error al editar el modelo");
+
+    if (error.message === "MODEL_NOT_FOUND") return notFound();
+    if (error.message === "MODEL_FORBIDDEN") {
+      return errorResponse(403, error.message, "No tenés permisos para editar este modelo");
+    }
+    if (error.message === "MODEL_SLUG_ALREADY_EXISTS") {
+      return errorResponse(409, error.message, "Ya existe un modelo con ese slug");
+    }
+    if (error.message === "MODEL_REFERENCE_NOT_FOUND") {
+      return errorResponse(422, error.message, "La categoría o jurisdicción indicada no existe");
+    }
+
+    return apiError(error, "Error al editar el modelo");
   }
-
-  Object.assign(model, body, { updatedAt: new Date().toISOString() });
-
-  return NextResponse.json(model);
 }

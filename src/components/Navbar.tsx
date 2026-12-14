@@ -5,14 +5,24 @@ import { usePathname, useRouter } from "next/navigation";
 import Image from "next/image";
 import { useState } from "react";
 
-const links = [
+const baseLinks = [
 	{ href: "/casos", label: "Casos" },
 	{ href: "/documentos", label: "Documentos" },
 	{ href: "/biblioteca", label: "Biblioteca" }
 ]
 
-export default function Navbar() {
+const adminLinks = [
+	{ href: "/admin/usuarios", label: "Usuarios" },
+	{ href: "/admin/categorias", label: "Categorías" },
+]
+
+type NavbarProps = {
+	isPlatformAdmin?: boolean;
+};
+
+export default function Navbar({ isPlatformAdmin = false }: NavbarProps) {
 	const pathname = usePathname();
+	const links = isPlatformAdmin ? [...baseLinks, ...adminLinks] : baseLinks;
 	const router = useRouter();
 	const [isLoggingOut, setIsLoggingOut] = useState(false);
 	const [logoutError, setLogoutError] = useState<string | null>(null);
