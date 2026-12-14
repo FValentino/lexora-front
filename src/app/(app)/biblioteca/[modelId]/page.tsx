@@ -7,7 +7,6 @@ import EmptyState from "@/components/ui/EmptyState";
 import { BookIcon } from "@/components/icons";
 import CopyButton from "@/components/CopyButton";
 import DownloadButton from "@/components/DownloadButton";
-import DocxDownloadButton from "@/components/DocxDownloadButton";
 import MarkdownPreview from "@/components/MarkdownPreview";
 import ModelSources from "@/components/ModelSources";
 import ReviewInfo from "@/components/ReviewInfo";
@@ -16,7 +15,7 @@ import { categoryPath, useCatalogs } from "@/hooks/useCatalogs";
 import { MODEL_STATUS_LABELS, type Model } from "@/types/model";
 import type { Source } from "@/types/source";
 
-type LoadStatus = "loading" | "ready" | "not-found" | "unauthorized" | "error";
+type LoadStatus = "loading" | "ready" | "not-found" | "error";
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -35,22 +34,15 @@ export default function ModelDetailPage() {
   const [status, setStatus] = useState<LoadStatus>("loading");
 
   useEffect(() => {
-    const controller = new AbortController();
-
     async function loadModel() {
       try {
         const [modelResponse, sourcesResponse] = await Promise.all([
-          fetch(`/api/v1/models/${modelId}`, { credentials: "include", signal: controller.signal }),
-          fetch(`/api/v1/models/${modelId}/sources`, { credentials: "include", signal: controller.signal }),
+          fetch(`/api/v1/models/${modelId}`, { credentials: "include" }),
+          fetch(`/api/v1/models/${modelId}/sources`, { credentials: "include" }),
         ]);
 
         if (modelResponse.status === 404) {
           setStatus("not-found");
-          return;
-        }
-
-        if (modelResponse.status === 401 || sourcesResponse.status === 401) {
-          setStatus("unauthorized");
           return;
         }
 
@@ -65,14 +57,11 @@ export default function ModelDetailPage() {
         setSources(sourcesBody.items);
         setStatus("ready");
       } catch {
-        if (!controller.signal.aborted) {
-          setStatus("error");
-        }
+        setStatus("error");
       }
     }
 
-    void loadModel();
-    return () => controller.abort();
+    loadModel();
   }, [modelId]);
 
   if (status === "loading") {
@@ -84,16 +73,6 @@ export default function ModelDetailPage() {
       <EmptyState
         title="No encontramos este modelo"
         description="Puede que se haya eliminado o que el enlace esté mal."
-        icon={<BookIcon />}
-      />
-    );
-  }
-
-  if (status === "unauthorized") {
-    return (
-      <EmptyState
-        title="Tu sesión ya no es válida"
-        description="Iniciá sesión nuevamente para consultar este modelo."
         icon={<BookIcon />}
       />
     );
@@ -131,33 +110,17 @@ export default function ModelDetailPage() {
           {jurisdiction && (
             <span className="rounded-full bg-slate-200 px-3 py-1 text-slate-700">{jurisdiction.name}</span>
           )}
-          <span className="rounded-full bg-slate-100 px-3 py-1 text-slate-600">
-            {model.visibility === "private" ? "Privado" : "Institucional"}
-          </span>
         </div>
         <h1 className="text-2xl font-bold md:text-3xl">{model.title}</h1>
         <p className="text-slate-600">{model.summary}</p>
-        <p className="text-xs text-slate-500">
-          Creado el {new Intl.DateTimeFormat("es-AR", { dateStyle: "medium" }).format(new Date(model.createdAt))}
-          {" · "}Actualizado el {new Intl.DateTimeFormat("es-AR", { dateStyle: "medium" }).format(new Date(model.updatedAt))}
-        </p>
       </header>
 
       <MissingInfoAlert model={model} sources={sources} />
-      <ReviewInfo model={model} reviewerName={model.reviewerName} />
+      <ReviewInfo model={model} />
 
       <div className="flex flex-wrap gap-3">
         <CopyButton text={model.contentMd} />
         <DownloadButton content={model.contentMd} fileName={`${model.slug}.md`} />
-        <DocxDownloadButton modelId={model.id} title={model.title} />
-        {model.canEdit && (
-          <Link
-            href={`/biblioteca/${model.id}/editar`}
-            className="inline-flex items-center justify-center rounded-full bg-primary px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary-mid"
-          >
-            Editar modelo
-          </Link>
-        )}
       </div>
 
       <Section title="Propósito">
@@ -176,7 +139,7 @@ export default function ModelDetailPage() {
         </Section>
       )}
 
-      <Section title="Requisitos y documentación complementaria">
+      <Section title="Requisitos y documentación">
         {model.requirements || model.documentation ? (
           <div className="flex flex-col gap-4">
             {model.requirements && (
