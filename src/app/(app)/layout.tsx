@@ -21,7 +21,7 @@ export default async function AppLayout({
         <>
             <header className="bg-white border-b border-neutral-200">
                 <Suspense fallback={<div className="h-14" />}>
-                    <Navbar />
+                    <Navbar isPlatformAdmin={principal.isPlatformAdmin} />
                 </Suspense>
             </header>
 
