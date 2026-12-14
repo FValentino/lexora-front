@@ -1,4 +1,4 @@
-import type { User } from "@/types/case";
+import type { CaseMemberRole, User } from "@/types/case";
 
 export type DocumentStatus = "pendiente" | "disponible" | "eliminado";
 
@@ -11,6 +11,11 @@ export type CaseDocument = {
   status: DocumentStatus;
   uploadedBy: User;
   createdAt: string;
+};
+
+export type CaseDocumentSummary = CaseDocument & {
+  caseTitle: string;
+  caseRole: CaseMemberRole;
 };
 
 export type PresignedUpload = {

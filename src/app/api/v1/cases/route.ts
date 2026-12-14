@@ -1,51 +1,71 @@
-import { NextResponse } from "next/server";
-import { cases, createMockCase, findMyRole, toCaseDetail, toCaseSummary } from "@/mocks/cases";
-import { currentUser } from "@/mocks/caseUsers";
-import type { CaseInput } from "@/types/case";
+import { NextResponse, type NextRequest } from "next/server";
+import { z } from "zod";
+import { createCase, listMyCases } from "@/backend/features/cases/services/case.service";
+import { parsePagination } from "@/backend/shared/utils/pagination";
+import { apiError, requireApiPrincipal } from "../_api-http";
+import { errorResponse, readJsonBody, validationError } from "../auth/_auth-http";
 
-export async function GET(request: Request) {
-  const params = new URL(request.url).searchParams;
-  const q = params.get("q")?.trim().toLowerCase() ?? "";
-  const status = params.get("status");
-  const page = Math.max(Number(params.get("page")) || 1, 1);
-  const limit = Math.max(Number(params.get("limit")) || 10, 1);
+const caseStatusSchema = z.enum(["abierto", "archivado"]);
+const createCaseSchema = z.object({
+  title: z.string().trim().min(1).max(200),
+  description: z.string().optional(),
+});
 
-  const filtered = cases.flatMap((storedCase) => {
-    const myRole = findMyRole(storedCase);
+export async function GET(request: NextRequest): Promise<NextResponse> {
+  const auth = await requireApiPrincipal(request);
+  if (!auth.ok) return auth.response;
 
-    if (!myRole) return [];
-    if (q && !storedCase.title.toLowerCase().includes(q)) return [];
-    if (status && storedCase.status !== status) return [];
+  const { searchParams } = request.nextUrl;
+  const statusValue = searchParams.get("status") || undefined;
+  const status = statusValue === undefined ? undefined : caseStatusSchema.safeParse(statusValue);
 
-    return [toCaseSummary(storedCase, myRole)];
-  });
-
-  const total = filtered.length;
-  const start = (page - 1) * limit;
-  const items = filtered.slice(start, start + limit);
-
-  return NextResponse.json({ items, total, page, limit, totalPages: Math.ceil(total / limit) });
-}
-
-export async function POST(request: Request) {
-  const body: CaseInput = await request.json();
-
-  if (!body.title || body.title.length > 200) {
-    return NextResponse.json(
-      { error: { code: "VALIDATION_ERROR", message: "Invalid title" } },
-      { status: 422 }
-    );
+  if (status && !status.success) {
+    return errorResponse(422, "VALIDATION_ERROR", "El estado del caso no es válido");
   }
 
-  const newCase = createMockCase({
-    id: crypto.randomUUID(),
-    title: body.title,
-    description: body.description || null,
-    owner: currentUser,
-    createdAt: new Date().toISOString(),
+  const { page, limit } = parsePagination({
+    page: searchParams.get("page") ?? undefined,
+    limit: searchParams.get("limit") ?? undefined,
   });
 
-  cases.unshift(newCase);
+  try {
+    const result = await listMyCases({
+      userId: auth.principal.userId,
+      page,
+      limit,
+      query: searchParams.get("q")?.trim() || undefined,
+      status: status?.success ? status.data : undefined,
+    });
 
-  return NextResponse.json(toCaseDetail(newCase, "owner"), { status: 201 });
+    return NextResponse.json(result);
+  } catch (error) {
+    return apiError(error, "Error al obtener los casos");
+  }
+}
+
+export async function POST(request: NextRequest): Promise<NextResponse> {
+  const auth = await requireApiPrincipal(request);
+  if (!auth.ok) return auth.response;
+
+  const body = await readJsonBody(request);
+  if (!body.ok) return body.response;
+
+  const parsed = createCaseSchema.safeParse(body.data);
+  if (!parsed.success) return validationError(parsed.error);
+
+  try {
+    const created = await createCase({
+      userId: auth.principal.userId,
+      title: parsed.data.title,
+      description: parsed.data.description,
+    });
+
+    if (!created) {
+      return errorResponse(500, "CASE_CREATE_FAILED", "No se pudo crear el caso");
+    }
+
+    return NextResponse.json({ ...created, myRole: "owner" }, { status: 201 });
+  } catch (error) {
+    return apiError(error, "Error al crear el caso");
+  }
 }

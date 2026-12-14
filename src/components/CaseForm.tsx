@@ -7,6 +7,7 @@ import Input from "@/components/ui/Input";
 import Select from "@/components/ui/Select";
 import Textarea from "@/components/ui/Textarea";
 import { AlertIcon } from "@/components/icons";
+import { apiErrorMessage } from "@/lib/apiErrorMessage";
 import { validateCase, type CaseFieldErrors } from "@/lib/caseValidation";
 import { CASE_STATUS_LABELS, type CaseDetail, type CaseInput, type CaseStatus } from "@/types/case";
 
@@ -15,13 +16,6 @@ type CaseFormProps = {
 };
 
 const STATUS_OPTIONS = Object.entries(CASE_STATUS_LABELS).map(([value, label]) => ({ value, label }));
-
-const ERROR_MESSAGES: Record<number, string> = {
-  401: "Tu sesión venció. Volvé a iniciar sesión.",
-  403: "Solo el propietario puede editar este caso.",
-  404: "El caso ya no existe o perdiste el acceso.",
-  422: "Los datos no son válidos. Revisalos e intentá de nuevo.",
-};
 
 function readText(formData: FormData, name: string) {
   return String(formData.get(name) ?? "").trim();
@@ -76,7 +70,13 @@ export default function CaseForm({ caseDetail }: CaseFormProps) {
         return;
       }
 
-      setError(ERROR_MESSAGES[response.status] ?? "No se pudo guardar el caso. Intentá de nuevo.");
+      setError(
+        apiErrorMessage(response.status, "No se pudo guardar el caso. Intentá de nuevo.", {
+          403: "Solo el propietario puede editar este caso.",
+          404: "El caso ya no existe o perdiste el acceso.",
+          400: "Los datos no son válidos. Revisalos e intentá de nuevo.",
+        }),
+      );
     } catch {
       setError("No se pudo conectar con el servidor. Revisá tu conexión e intentá de nuevo.");
     } finally {

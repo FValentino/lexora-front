@@ -1,30 +1,37 @@
-import { NextResponse } from "next/server";
-import { cases, findMyRole } from "@/mocks/cases";
-import { findCaseDocuments } from "@/mocks/documents";
+import { NextResponse, type NextRequest } from "next/server";
+import { z } from "zod";
+import { listCaseDocuments } from "@/backend/features/documents/documents.service";
+import { getCaseMembershipRole } from "@/backend/features/cases/services/case.service";
+import { parsePagination } from "@/backend/shared/utils/pagination";
+import { apiError, requireApiPrincipal } from "../../../_api-http";
+import { errorResponse } from "../../../auth/_auth-http";
 
 type Context = {
   params: Promise<{ caseId: string }>;
 };
 
-export async function GET(request: Request, { params }: Context) {
-  const { caseId } = await params;
-  const storedCase = cases.find((candidate) => candidate.id === caseId);
+const caseIdSchema = z.uuid();
 
-  if (!storedCase || !findMyRole(storedCase)) {
-    return NextResponse.json(
-      { error: { code: "CASE_NOT_FOUND", message: "Case not found" } },
-      { status: 404 }
-    );
+export async function GET(request: NextRequest, { params }: Context): Promise<NextResponse> {
+  const auth = await requireApiPrincipal(request);
+  if (!auth.ok) return auth.response;
+
+  const { caseId } = await params;
+  if (!caseIdSchema.safeParse(caseId).success) {
+    return errorResponse(404, "CASE_NOT_FOUND", "Case not found");
   }
 
-  const searchParams = new URL(request.url).searchParams;
-  const page = Math.max(Number(searchParams.get("page")) || 1, 1);
-  const limit = Math.max(Number(searchParams.get("limit")) || 10, 1);
+  try {
+    const role = await getCaseMembershipRole(caseId, auth.principal.userId);
+    if (!role) return errorResponse(404, "CASE_NOT_FOUND", "Case not found");
 
-  const documents = findCaseDocuments(caseId);
-  const total = documents.length;
-  const start = (page - 1) * limit;
-  const items = documents.slice(start, start + limit);
+    const { page, limit } = parsePagination({
+      page: request.nextUrl.searchParams.get("page") ?? undefined,
+      limit: request.nextUrl.searchParams.get("limit") ?? undefined,
+    });
 
-  return NextResponse.json({ items, total, page, limit, totalPages: Math.ceil(total / limit) });
+    return NextResponse.json(await listCaseDocuments({ caseId, page, limit }));
+  } catch (error) {
+    return apiError(error, "Error al obtener los documentos del caso");
+  }
 }

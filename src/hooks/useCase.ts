@@ -50,5 +50,9 @@ export function useCase(caseId: string) {
     setAttempt((current) => current + 1);
   }
 
-  return { caseDetail, status, retry };
+  function reload() {
+    setAttempt((current) => current + 1);
+  }
+
+  return { caseDetail, status, retry, reload };
 }

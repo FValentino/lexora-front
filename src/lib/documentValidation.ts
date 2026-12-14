@@ -1,11 +1,14 @@
 import { formatFileSize } from "@/lib/format";
+import {
+  ALLOWED_DOCUMENT_TYPES,
+  MAX_DOCUMENT_SIZE,
+  MAX_FILE_NAME_LENGTH,
+} from "@/constants/documents";
 
-export const ALLOWED_DOCUMENT_TYPES = ["application/pdf"];
-export const MAX_DOCUMENT_SIZE = 10 * 1024 * 1024;
-export const MAX_FILE_NAME_LENGTH = 255;
+export { ALLOWED_DOCUMENT_TYPES, MAX_DOCUMENT_SIZE, MAX_FILE_NAME_LENGTH };
 
 export function validateDocumentFile(file: File): string | null {
-  if (!ALLOWED_DOCUMENT_TYPES.includes(file.type)) {
+  if (!ALLOWED_DOCUMENT_TYPES.some((type) => type === file.type)) {
     return `"${file.name}" no es un PDF. Solo se pueden subir archivos PDF.`;
   }
 

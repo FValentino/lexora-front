@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import { DocumentIcon } from "@/components/icons";
 import { deleteDocument, DeleteError } from "@/lib/deleteDocument";
@@ -11,6 +12,7 @@ import type { CaseDocument } from "@/types/document";
 type DocumentRowProps = {
   document: CaseDocument;
   canDelete: boolean;
+  caseInfo?: { id: string; title: string };
   onDeleted: () => void;
 };
 
@@ -19,7 +21,7 @@ const CONNECTION_ERROR = "No se pudo conectar con el servidor. Revisá tu conexi
 const actionClass =
   "rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:border-primary-mid hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-mid disabled:pointer-events-none disabled:opacity-50";
 
-export default function DocumentRow({ document, canDelete, onDeleted }: DocumentRowProps) {
+export default function DocumentRow({ document, canDelete, caseInfo, onDeleted }: DocumentRowProps) {
   const [isDownloading, setIsDownloading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
@@ -72,6 +74,17 @@ export default function DocumentRow({ document, canDelete, onDeleted }: Document
               {formatFileSize(document.sizeBytes)} · Subido por {document.uploadedBy.fullName} el{" "}
               <time dateTime={document.createdAt}>{formatDate(document.createdAt)}</time>
             </p>
+            {caseInfo && (
+              <p className="mt-1 text-sm text-slate-600">
+                Caso:{" "}
+                <Link
+                  href={`/casos/${caseInfo.id}`}
+                  className="font-medium text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-mid"
+                >
+                  {caseInfo.title}
+                </Link>
+              </p>
+            )}
           </div>
         </div>
         <div className="flex shrink-0 gap-2 self-start sm:self-auto">
@@ -82,7 +95,7 @@ export default function DocumentRow({ document, canDelete, onDeleted }: Document
             aria-label={`Descargar ${document.fileName}`}
             className={actionClass}
           >
-            {isDownloading ? "Descargando..." : "Descargar"}
+            {isDownloading ? "Descargando..." : error ? "Reintentar descarga" : "Descargar"}
           </button>
           {canDelete && (
             <button

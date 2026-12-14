@@ -9,11 +9,11 @@ import type { CaseDetail } from "@/types/case";
 
 type CaseLoaderProps = {
   caseId: string;
-  children: (caseDetail: CaseDetail) => React.ReactNode;
+  children: (caseDetail: CaseDetail, reload: () => void) => React.ReactNode;
 };
 
 export default function CaseLoader({ caseId, children }: CaseLoaderProps) {
-  const { caseDetail, status, retry } = useCase(caseId);
+  const { caseDetail, status, retry, reload } = useCase(caseId);
 
   if (status === "loading") {
     return <CaseInfoSkeleton />;
@@ -41,5 +41,5 @@ export default function CaseLoader({ caseId, children }: CaseLoaderProps) {
     );
   }
 
-  return children(caseDetail);
+  return children(caseDetail, reload);
 }

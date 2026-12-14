@@ -1,61 +1,64 @@
-import { NextResponse } from "next/server";
-import { ALLOWED_DOCUMENT_TYPES, MAX_DOCUMENT_SIZE } from "@/lib/documentValidation";
-import { cases, findMyRole } from "@/mocks/cases";
-import { currentUser } from "@/mocks/caseUsers";
-import { documents } from "@/mocks/documents";
+import { randomUUID } from "node:crypto";
+import { NextResponse, type NextRequest } from "next/server";
+import { z } from "zod";
+import { getCaseMembershipRole } from "@/backend/features/cases/services/case.service";
+import { createPendingDocument } from "@/backend/features/documents/documents.service";
+import { createUploadReference } from "@/backend/features/documents/storage.service";
+import { ALLOWED_DOCUMENT_TYPES, MAX_DOCUMENT_SIZE, MAX_FILE_NAME_LENGTH } from "@/constants/documents";
 import type { PresignedUpload } from "@/types/document";
+import { apiError, requireApiPrincipal } from "../../_api-http";
+import { errorResponse, readJsonBody, validationError } from "../../auth/_auth-http";
 
-type PresignBody = {
-  caseId: string;
-  fileName: string;
-  contentType: string;
-  sizeBytes: number;
-};
+const presignSchema = z.object({
+  caseId: z.uuid(),
+  fileName: z.string().trim().min(1).max(MAX_FILE_NAME_LENGTH),
+  contentType: z.enum(ALLOWED_DOCUMENT_TYPES),
+  sizeBytes: z.number().int().min(1).max(MAX_DOCUMENT_SIZE),
+});
 
-const URL_LIFETIME_MS = 5 * 60 * 1000;
+export async function POST(request: NextRequest): Promise<NextResponse> {
+  const auth = await requireApiPrincipal(request);
+  if (!auth.ok) return auth.response;
 
-export async function POST(request: Request) {
-  const body: PresignBody = await request.json();
-  const storedCase = cases.find((candidate) => candidate.id === body.caseId);
+  const body = await readJsonBody(request);
+  if (!body.ok) return body.response;
 
-  if (!storedCase || !findMyRole(storedCase)) {
-    return NextResponse.json(
-      { error: { code: "CASE_NOT_FOUND", message: "Case not found" } },
-      { status: 404 }
-    );
+  const parsed = presignSchema.safeParse(body.data);
+  if (!parsed.success) return validationError(parsed.error);
+
+  try {
+    const role = await getCaseMembershipRole(parsed.data.caseId, auth.principal.userId);
+    if (!role) return errorResponse(404, "CASE_NOT_FOUND", "Case not found");
+
+    const documentId = randomUUID();
+    const storageKey = `cases/${parsed.data.caseId}/${documentId}`;
+    const reference = await createUploadReference({
+      documentId,
+      storageKey,
+      contentType: parsed.data.contentType,
+      sizeBytes: parsed.data.sizeBytes,
+      requestUrl: request.url,
+    });
+
+    await createPendingDocument({
+      id: documentId,
+      caseId: parsed.data.caseId,
+      fileName: parsed.data.fileName,
+      contentType: parsed.data.contentType,
+      sizeBytes: parsed.data.sizeBytes,
+      uploadedBy: auth.principal.userId,
+    });
+
+    const result: PresignedUpload = {
+      documentId,
+      uploadUrl: reference.uploadUrl,
+      storageKey: reference.storageKey,
+      expiresAt: reference.expiresAt,
+      headers: reference.headers,
+    };
+
+    return NextResponse.json(result);
+  } catch (error) {
+    return apiError(error, "Error al preparar la subida del documento");
   }
-
-  if (!ALLOWED_DOCUMENT_TYPES.includes(body.contentType) || body.sizeBytes > MAX_DOCUMENT_SIZE) {
-    return NextResponse.json(
-      { error: { code: "FILE_NOT_ALLOWED", message: "File type or size is not allowed" } },
-      { status: 422 }
-    );
-  }
-
-  const documentId = crypto.randomUUID();
-  const expiresAt = new Date(Date.now() + URL_LIFETIME_MS).toISOString();
-  const uploadUrl = new URL(`/api/mock-storage/${documentId}`, request.url);
-
-  uploadUrl.searchParams.set("expires", expiresAt);
-
-  documents.unshift({
-    id: documentId,
-    caseId: body.caseId,
-    fileName: body.fileName,
-    contentType: body.contentType,
-    sizeBytes: body.sizeBytes,
-    status: "pendiente",
-    uploadedBy: currentUser,
-    createdAt: new Date().toISOString(),
-  });
-
-  const presignedUpload: PresignedUpload = {
-    documentId,
-    uploadUrl: uploadUrl.toString(),
-    storageKey: `cases/${body.caseId}/${documentId}`,
-    expiresAt,
-    headers: { "Content-Type": body.contentType },
-  };
-
-  return NextResponse.json(presignedUpload);
 }

@@ -1,5 +1,5 @@
 import { usePaginatedList } from "@/hooks/usePaginatedList";
-import type { Model } from "@/types/model";
+import type { ModelListItem } from "@/types/model";
 
 export type ModelFilters = {
   q?: string;
@@ -10,5 +10,5 @@ export type ModelFilters = {
 };
 
 export function useModels(filters: ModelFilters) {
-  return usePaginatedList<Model>("/api/v1/models", filters);
+  return usePaginatedList<ModelListItem>("/api/v1/models", filters);
 }

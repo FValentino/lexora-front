@@ -40,4 +40,10 @@ export const env = {
     JWT_SECRET: getRequiredEnv("JWT_SECRET"),
     DEV_ADMIN_PASSWORD: process.env.DEV_ADMIN_PASSWORD,
     DEV_USER_PASSWORD: process.env.DEV_USER_PASSWORD,
+    STORAGE_DRIVER: process.env.STORAGE_DRIVER || (process.env.NODE_ENV === "production" ? "r2" : "local"),
+    LOCAL_STORAGE_PATH: process.env.LOCAL_STORAGE_PATH || ".local-storage",
+    R2_ACCOUNT_ID: process.env.R2_ACCOUNT_ID,
+    R2_BUCKET: process.env.R2_BUCKET,
+    R2_ACCESS_KEY_ID: process.env.R2_ACCESS_KEY_ID,
+    R2_SECRET_ACCESS_KEY: process.env.R2_SECRET_ACCESS_KEY,
 };

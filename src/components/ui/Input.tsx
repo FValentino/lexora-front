@@ -1,3 +1,5 @@
+import type { ChangeEventHandler } from "react";
+
 type InputProps = {
 	label: string;
 	name: string;
@@ -5,6 +7,9 @@ type InputProps = {
 	placeholder?: string;
 	required?: boolean;
 	defaultValue?: string;
+	value?: string;
+	onChange?: ChangeEventHandler<HTMLInputElement>;
+	readOnly?: boolean;
 	error?: string;
 };
 
@@ -15,6 +20,9 @@ export default function Input({
 	placeholder,
 	required,
 	defaultValue,
+	value,
+	onChange,
+	readOnly,
 	error,
 }: InputProps) {
 	const errorId = `${name}-error`;
@@ -32,6 +40,9 @@ export default function Input({
 				placeholder={placeholder}
 				required={required}
 				defaultValue={defaultValue}
+				value={value}
+				onChange={onChange}
+				readOnly={readOnly}
 				aria-invalid={error ? true : undefined}
 				aria-describedby={error ? errorId : undefined}
 			/>

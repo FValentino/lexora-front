@@ -1,4 +1,5 @@
 import type { PresignedUpload } from "@/types/document";
+import { apiErrorMessage } from "@/lib/apiErrorMessage";
 
 export class UploadError extends Error {
   canRetry: boolean;
@@ -25,12 +26,6 @@ export type UploadOptions = {
 
 const CONNECTION_ERROR = "No se pudo conectar con el servidor. Revisá tu conexión e intentá de nuevo.";
 
-const PRESIGN_ERRORS: Record<number, string> = {
-  401: "Tu sesión venció. Volvé a iniciar sesión.",
-  404: "El caso ya no existe o perdiste el acceso.",
-  422: "El servidor no aceptó el archivo. Tiene que ser un PDF de hasta 10 MB.",
-};
-
 async function requestUploadUrl(caseId: string, file: File, signal: AbortSignal): Promise<PresignedUpload> {
   let response: Response;
 
@@ -52,11 +47,13 @@ async function requestUploadUrl(caseId: string, file: File, signal: AbortSignal)
   }
 
   if (!response.ok) {
-    const knownError = PRESIGN_ERRORS[response.status];
-
-    throw knownError
-      ? new UploadError(knownError, false)
-      : new UploadError("No se pudo iniciar la subida. Intentá de nuevo.");
+    throw new UploadError(
+      apiErrorMessage(response.status, "No se pudo iniciar la subida. Intentá de nuevo.", {
+        404: "El caso ya no existe o perdiste el acceso.",
+        422: "El servidor no aceptó el archivo. Tiene que ser un PDF de hasta 10 MB.",
+      }),
+      response.status === 401 || response.status === 403 || response.status === 404 || response.status === 422,
+    );
   }
 
   return response.json();
@@ -112,11 +109,16 @@ export async function confirmUpload(documentId: string): Promise<void> {
   }
 
   if (response.status === 401) {
-    throw new UploadError("Tu sesión venció. Volvé a iniciar sesión.", false);
+    throw new UploadError(apiErrorMessage(response.status, "No se pudo confirmar la subida."), false);
   }
 
   if (response.status === 404) {
-    throw new UploadError("El caso ya no existe o perdiste el acceso.", false);
+    throw new UploadError(
+      apiErrorMessage(response.status, "No se pudo confirmar la subida.", {
+        404: "El caso ya no existe o perdiste el acceso.",
+      }),
+      false,
+    );
   }
 
   if (!response.ok) {

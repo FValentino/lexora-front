@@ -156,3 +156,65 @@ export async function disassociateSourceFromModel(modelId: string, sourceId: str
 
     return { disassociated: true };
 }
+
+export async function replaceModelSources(
+    modelId: string,
+    sourceIds: string[],
+    principal: Principal,
+) {
+    const uniqueSourceIds = [...new Set(sourceIds)];
+
+    const result = await AppDataSource.transaction(async (manager) => {
+        const modelRows: ModelAccessRow[] = await manager.query(
+            `SELECT id, created_by AS "createdBy", visibility FROM public.models WHERE id = $1`,
+            [modelId],
+        );
+        const model = modelRows[0];
+
+        if (!model || !canRead(principal, { visibility: model.visibility, ownerId: model.createdBy })) {
+            return { error: "MODEL_NOT_FOUND" as const };
+        }
+
+        if (!canWrite(principal, { visibility: model.visibility, ownerId: model.createdBy })) {
+            return { error: "MODEL_FORBIDDEN" as const };
+        }
+
+        if (uniqueSourceIds.length > 0) {
+            const sourceVisibility = buildVisibilityClause(principal, "s", 2);
+            const visibleSources: SourceAccessRow[] = await manager.query(
+                `SELECT s.id, s.created_by AS "createdBy", s.visibility
+                 FROM public.sources s
+                 WHERE s.id = ANY($1::uuid[])
+                   AND ${sourceVisibility.sql}`,
+                [uniqueSourceIds, ...sourceVisibility.params],
+            );
+
+            if (visibleSources.length !== uniqueSourceIds.length) {
+                return { error: "SOURCE_NOT_FOUND" as const };
+            }
+        }
+
+        await manager.query(
+            `DELETE FROM public.model_sources
+             WHERE model_id = $1 AND NOT (source_id = ANY($2::uuid[]))`,
+            [modelId, uniqueSourceIds],
+        );
+
+        for (const sourceId of uniqueSourceIds) {
+            await manager.query(
+                `INSERT INTO public.model_sources (model_id, source_id)
+                 VALUES ($1, $2)
+                 ON CONFLICT (model_id, source_id) DO NOTHING`,
+                [modelId, sourceId],
+            );
+        }
+
+        return { items: uniqueSourceIds };
+    });
+
+    if ("error" in result) {
+        return result;
+    }
+
+    return getModelSources(modelId, principal);
+}

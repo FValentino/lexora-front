@@ -4,7 +4,7 @@ type FilePickerProps = {
   id: string;
   label: string;
   hint: string;
-  accept: string[];
+  accept: readonly string[];
   error?: string | null;
   disabled?: boolean;
   onSelect: (file: File) => void;

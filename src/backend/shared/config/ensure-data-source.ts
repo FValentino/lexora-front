@@ -9,6 +9,7 @@ export function ensureDataSource(): Promise<void> {
 
     if (!initialization) {
         initialization = AppDataSource.initialize()
+            .then(() => AppDataSource.runMigrations())
             .then(() => undefined)
             .catch((error: unknown) => {
                 initialization = null;

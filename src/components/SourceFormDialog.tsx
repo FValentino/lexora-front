@@ -81,8 +81,15 @@ export default function SourceFormDialog({ onClose, onSelect }: SourceFormDialog
       }
 
       if (response.status === 409) {
-        const body: { existing: Source } = await response.json();
-        setExisting(body.existing);
+        const body: { existing?: Source; error?: { details?: { existing?: Source } } } = await response.json();
+        const existing = body.error?.details?.existing ?? body.existing;
+
+        if (!existing) {
+          setError("Ya existe una fuente con esa dirección, pero no se pudo cargar para asociarla.");
+          return;
+        }
+
+        setExisting(existing);
         return;
       }
 

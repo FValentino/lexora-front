@@ -50,7 +50,10 @@ export async function readJsonBody(
 
 export async function requireSession(
     request: NextRequest,
-): Promise<{ ok: true; userId: string } | { ok: false; response: NextResponse }> {
+): Promise<
+    { ok: true; userId: string; isPlatformAdmin: boolean }
+    | { ok: false; response: NextResponse }
+> {
     const token = request.cookies.get(SESSION_COOKIE)?.value;
 
     if (!token) {
@@ -73,5 +76,5 @@ export async function requireSession(
         return { ok: false, response: errorResponse(401, "UNAUTHORIZED", "La sesión fue revocada") };
     }
 
-    return { ok: true, userId: user.id };
+    return { ok: true, userId: user.id, isPlatformAdmin: user.isPlatformAdmin };
 }
