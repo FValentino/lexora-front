@@ -12,6 +12,9 @@ test("source creation validates type, title, and optional URL", () => {
     assert.equal(createSourceSchema.safeParse(source).success, true);
     assert.equal(createSourceSchema.safeParse({ ...source, type: "invalid" }).success, false);
     assert.equal(createSourceSchema.safeParse({ ...source, url: "not a URL" }).success, false);
+    assert.equal(createSourceSchema.safeParse({ ...source, url: "javascript:alert(1)" }).success, false);
+    assert.equal(createSourceSchema.safeParse({ ...source, categoryIds: ["not-a-uuid"] }).success, false);
+    assert.equal(createSourceSchema.safeParse({ ...source, categoryIds: ["00000000-0000-4000-8000-000000000001"] }).success, true);
 });
 
 test("source updates accept clearing a URL but reject unsupported fields", () => {

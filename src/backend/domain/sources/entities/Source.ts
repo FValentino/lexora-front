@@ -17,6 +17,21 @@ export class Source {
     @Column({ type: "text", nullable: true })
     url!: string | null;
 
+    @Column({ name: "storage_key", type: "text", nullable: true, unique: true })
+    storageKey!: string | null;
+
+    @Column({ name: "file_name", type: "varchar", length: 255, nullable: true })
+    fileName!: string | null;
+
+    @Column({ name: "content_type", type: "varchar", length: 100, nullable: true })
+    contentType!: string | null;
+
+    @Column({ name: "size_bytes", type: "integer", nullable: true })
+    sizeBytes!: number | null;
+
+    @Column({ type: "varchar", length: 20, default: "disponible" })
+    status!: "pendiente" | "disponible";
+
     @Column({ name: "jurisdiction_id", type: "uuid", nullable: true })
     jurisdictionId!: string | null;
 

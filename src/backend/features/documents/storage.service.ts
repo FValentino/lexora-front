@@ -121,6 +121,7 @@ export async function createUploadReference(params: {
   contentType: string;
   sizeBytes: number;
   requestUrl: string;
+  localStoragePath?: string;
 }): Promise<UploadReference> {
   const expiresAt = new Date(Date.now() + DOCUMENT_URL_LIFETIME_SECONDS * 1000);
   const headers = { "Content-Type": params.contentType };
@@ -133,7 +134,10 @@ export async function createUploadReference(params: {
       contentType: params.contentType,
       sizeBytes: params.sizeBytes,
     });
-    const uploadUrl = new URL(`/api/v1/storage/${params.documentId}`, params.requestUrl);
+    const uploadUrl = new URL(
+      params.localStoragePath ?? `/api/v1/storage/${params.documentId}`,
+      params.requestUrl,
+    );
     uploadUrl.searchParams.set("token", token);
 
     return { uploadUrl: uploadUrl.toString(), storageKey: params.storageKey, expiresAt: expiresAt.toISOString(), headers };
@@ -156,6 +160,7 @@ export async function createDownloadReference(params: {
   fileName: string;
   contentType: string;
   requestUrl: string;
+  localStoragePath?: string;
 }): Promise<DownloadReference> {
   const expiresAt = new Date(Date.now() + DOCUMENT_URL_LIFETIME_SECONDS * 1000);
 
@@ -165,7 +170,10 @@ export async function createDownloadReference(params: {
       operation: "download",
       expiresAt: Math.floor(expiresAt.getTime() / 1000),
     });
-    const downloadUrl = new URL(`/api/v1/storage/${params.documentId}`, params.requestUrl);
+    const downloadUrl = new URL(
+      params.localStoragePath ?? `/api/v1/storage/${params.documentId}`,
+      params.requestUrl,
+    );
     downloadUrl.searchParams.set("token", token);
 
     return { downloadUrl: downloadUrl.toString(), expiresAt: expiresAt.toISOString() };

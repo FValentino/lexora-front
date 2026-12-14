@@ -11,17 +11,18 @@ import { AlertIcon, BookIcon } from "@/components/icons";
 import { categoryPath, useCatalogs } from "@/hooks/useCatalogs";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useModels } from "@/hooks/useModels";
+import type { LibraryKind } from "@/types/model";
 
-export default function ModelList() {
+export default function ModelList({ libraryKind = "modelo" }: { libraryKind?: LibraryKind }) {
   const [query, setQuery] = useState("");
   const [filters, setFilters] = useState<LibraryFilterValues>(EMPTY_FILTERS);
   const debouncedQuery = useDebouncedValue(query.trim(), 400);
 
-  const criteriaKey = JSON.stringify({ q: debouncedQuery, ...filters });
+  const criteriaKey = JSON.stringify({ q: debouncedQuery, libraryKind, ...filters });
   const [pageState, setPageState] = useState({ criteriaKey, page: 1 });
   const page = pageState.criteriaKey === criteriaKey ? pageState.page : 1;
 
-  const { data, status, retry } = useModels({ q: debouncedQuery, ...filters, page });
+  const { data, status, retry } = useModels({ q: debouncedQuery, libraryKind, ...filters, page });
   const { catalogs } = useCatalogs();
 
   const hasCriteria = debouncedQuery !== "" || Object.values(filters).some(Boolean);
@@ -48,7 +49,7 @@ export default function ModelList() {
 
   function renderResults() {
     if (status === "loading") {
-      return <p role="status">Cargando modelos...</p>;
+      return <p role="status">Cargando contenido...</p>;
     }
 
     if (status === "error" || !data) {
@@ -56,7 +57,7 @@ export default function ModelList() {
         <EmptyState
           tone="error"
           title="No se pudo conectar con la biblioteca"
-          description="Hubo un problema al consultar los modelos. Revisá tu conexión e intentá de nuevo."
+          description="Hubo un problema al consultar esta sección. Revisá tu conexión e intentá de nuevo."
           icon={<AlertIcon className="size-7" />}
           action={<Button onClick={retry}>Reintentar</Button>}
         />
@@ -82,7 +83,11 @@ export default function ModelList() {
       ) : (
         <EmptyState
           title="La biblioteca está vacía"
-          description="Cuando se carguen modelos, van a aparecer acá."
+          description={libraryKind === "modelo"
+            ? "Cuando se carguen modelos, van a aparecer acá."
+            : libraryKind === "tramite"
+              ? "Cuando se carguen bases de trámites, van a aparecer acá."
+              : "Cuando se carguen bases de reportes, van a aparecer acá."}
           icon={<BookIcon />}
         />
       );
@@ -91,7 +96,8 @@ export default function ModelList() {
     return (
       <>
         <p className="mb-3 text-sm text-slate-500" aria-live="polite">
-          {data.total} {data.total === 1 ? "modelo" : "modelos"}
+          {data.total} {data.total === 1 ? (libraryKind === "modelo" ? "modelo" : libraryKind === "tramite" ? "trámite" : "reporte") :
+            (libraryKind === "modelo" ? "modelos" : libraryKind === "tramite" ? "trámites" : "reportes")}
         </p>
         <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {data.items.map((model) => (

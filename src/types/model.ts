@@ -1,4 +1,11 @@
 export type ModelVisibility = "institution" | "private";
+export type LibraryKind = "modelo" | "tramite" | "reporte";
+
+export const LIBRARY_KIND_LABELS: Record<LibraryKind, string> = {
+  modelo: "Modelo",
+  tramite: "Trámite",
+  reporte: "Reporte",
+};
 
 export type ModelStatus =
   | "borrador"
@@ -20,6 +27,7 @@ export type Model = {
   summary: string;
   purpose: string;
   contentMd: string;
+  libraryKind: LibraryKind;
   whenToUse: string | null;
   limitations: string | null;
   requirements: string | null;
@@ -46,6 +54,7 @@ export type ModelListItem = Pick<
   | "categoryId"
   | "jurisdictionId"
   | "status"
+  | "libraryKind"
   | "createdAt"
   | "updatedAt"
 > & {
@@ -58,6 +67,7 @@ export type ModelInput = {
   summary: string;
   purpose: string;
   contentMd: string;
+  libraryKind?: LibraryKind;
   whenToUse?: string | null;
   limitations?: string | null;
   requirements?: string | null;

@@ -13,6 +13,10 @@ export function sourceColumns(alias = ""): string {
         ${prefix}jurisdiction_id AS "jurisdictionId",
         ${prefix}published_at AS "publishedAt",
         ${prefix}reviewed_at AS "reviewedAt",
+        ${prefix}file_name AS "fileName",
+        ${prefix}content_type AS "contentType",
+        ${prefix}size_bytes AS "sizeBytes",
+        ${prefix}status,
         ${prefix}notes, ${prefix}visibility,
         ${prefix}created_by AS "createdBy",
         ${prefix}created_at AS "createdAt"

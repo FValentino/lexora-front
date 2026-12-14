@@ -42,6 +42,9 @@ export class Model {
     @Column({ name: "content_md", type: "text" })
     contentMd!: string;
 
+    @Column({ name: "library_kind", type: "varchar", length: 20, default: "modelo" })
+    libraryKind!: "modelo" | "tramite" | "reporte";
+
     @Column({ name: "search_vector", type: "tsvector", select: false, insert: false, update: false })
     searchVector!: string;
 

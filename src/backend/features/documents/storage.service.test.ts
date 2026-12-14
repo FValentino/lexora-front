@@ -33,6 +33,29 @@ test("local presigned upload is bound to the document and operation", async () =
   assert.equal(storage.verifyLocalStorageToken(token, documentId, "download"), null);
 });
 
+test("local references support an isolated storage route for shared sources", async () => {
+  const sourceId = "22f7d96c-84ad-46c5-9a9d-f85036a43cb8";
+  const upload = await storage.createUploadReference({
+    documentId: sourceId,
+    storageKey: `library/sources/${sourceId}`,
+    contentType: "application/pdf",
+    sizeBytes: 4,
+    requestUrl: "http://localhost:3000/api/v1/sources/presign-upload",
+    localStoragePath: `/api/v1/source-storage/${sourceId}`,
+  });
+  const download = await storage.createDownloadReference({
+    documentId: sourceId,
+    storageKey: `library/sources/${sourceId}`,
+    fileName: "fuente.pdf",
+    contentType: "application/pdf",
+    requestUrl: "http://localhost:3000/api/v1/sources",
+    localStoragePath: `/api/v1/source-storage/${sourceId}`,
+  });
+
+  assert.equal(new URL(upload.uploadUrl).pathname, `/api/v1/source-storage/${sourceId}`);
+  assert.equal(new URL(download.downloadUrl).pathname, `/api/v1/source-storage/${sourceId}`);
+});
+
 test("local upload stores bytes and download URL retrieves them", async () => {
   const documentId = "5146ac5a-914a-4b79-b9bc-512e79e2403a";
   const contents = Buffer.from("%PDF");
