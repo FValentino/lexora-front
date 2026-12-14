@@ -1,9 +1,9 @@
 import Link from "next/link";
-import type { Model } from "@/types/model";
+import type { ModelListItem } from "@/types/model";
 import ModelStatusBadge from "@/components/ModelStatusBadge";
 
 type ModelCardProps = {
-  model: Model;
+  model: ModelListItem;
   categoryName: string | null;
   jurisdictionName: string | null;
 };

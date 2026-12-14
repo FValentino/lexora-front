@@ -30,8 +30,26 @@ export type Model = {
   status: ModelStatus;
   reviewedAt: string | null;
   reviewedBy: string | null;
+  reviewerName?: string | null;
+  canEdit?: boolean;
   createdAt: string;
   updatedAt: string;
+};
+
+export type ModelListItem = Pick<
+  Model,
+  | "id"
+  | "title"
+  | "slug"
+  | "summary"
+  | "visibility"
+  | "categoryId"
+  | "jurisdictionId"
+  | "status"
+  | "createdAt"
+  | "updatedAt"
+> & {
+  createdBy: string;
 };
 
 export type ModelInput = {

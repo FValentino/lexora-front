@@ -1,86 +1,113 @@
-import { NextResponse } from "next/server";
-import { models } from "@/mocks/models";
-import type { Model, ModelInput } from "@/types/model";
-import { categories, referencesExist } from "@/mocks/catalogs";
+import { NextResponse, type NextRequest } from "next/server";
+import {
+  createModel,
+  getModels,
+} from "@/backend/domain/models/services/models.service";
+import type { ReviewStatus } from "@/backend/domain/models/services/model-query";
+import { createModelSchema } from "@/backend/domain/models/schemas/models.schema";
+import { parsePagination } from "@/backend/shared/utils/pagination";
+import type { ModelListItem } from "@/types/model";
+import { apiError, requireApiPrincipal } from "../_api-http";
+import { errorResponse, readJsonBody, validationError } from "../auth/_auth-http";
+import { z } from "zod";
 
-function categoryTreeIds(rootId: string): string[] {
-  const children = categories.filter((category) => category.parentId === rootId);
-  return [rootId, ...children.flatMap((child) => categoryTreeIds(child.id))];
-}
+const REVIEW_STATUSES = [
+  "borrador",
+  "pendiente_revision",
+  "revisado",
+  "requiere_actualizacion",
+] as const satisfies readonly ReviewStatus[];
 
-export async function GET(request: Request) {
-  const params = new URL(request.url).searchParams;
-  const q = params.get("q")?.trim().toLowerCase() ?? "";
-  const categoryId = params.get("categoryId");
-  const jurisdictionId = params.get("jurisdictionId");
-  const reviewStatus = params.get("reviewStatus");
-  const page = Math.max(Number(params.get("page")) || 1, 1);
-  const limit = Math.max(Number(params.get("limit")) || 10, 1);
+const modelFiltersSchema = z.object({
+  q: z.string().trim().optional(),
+  categoryId: z.uuid().optional(),
+  jurisdictionId: z.uuid().optional(),
+  reviewStatus: z.enum(REVIEW_STATUSES).optional(),
+  visibility: z.enum(["institution", "private"]).optional(),
+  sort: z.enum(["relevance", "updatedAt", "createdAt", "title"]).optional(),
+});
 
-  const allowedCategories = categoryId ? categoryTreeIds(categoryId) : null;
-  const filtered = models.filter((model) => {
-    if (q && !`${model.title} ${model.summary}`.toLowerCase().includes(q)) return false;
-    if (allowedCategories && !allowedCategories.includes(model.categoryId ?? "")) return false;
-    if (jurisdictionId && model.jurisdictionId !== jurisdictionId) return false;
-    if (reviewStatus && model.status !== reviewStatus) return false;
-    return true;
+export async function GET(request: NextRequest): Promise<NextResponse> {
+  const auth = await requireApiPrincipal(request);
+  if (!auth.ok) return auth.response;
+
+  const { searchParams } = request.nextUrl;
+  const filters = modelFiltersSchema.safeParse({
+    q: searchParams.get("q") ?? undefined,
+    categoryId: searchParams.get("categoryId") || undefined,
+    jurisdictionId: searchParams.get("jurisdictionId") || undefined,
+    reviewStatus: searchParams.get("reviewStatus") || undefined,
+    visibility: searchParams.get("visibility") || undefined,
+    sort: searchParams.get("sort") || undefined,
   });
 
-  const total = filtered.length;
-  const start = (page - 1) * limit;
-  const items = filtered.slice(start, start + limit);
+  if (!filters.success) {
+    return errorResponse(
+      422,
+      "VALIDATION_ERROR",
+      "Los filtros del modelo no son válidos",
+      filters.error.issues.map((issue) => ({
+        field: issue.path.join("."),
+        message: issue.message,
+      })),
+    );
+  }
 
-  return NextResponse.json({ items, total, page, limit, totalPages: Math.ceil(total / limit) });
+  const { page, limit } = parsePagination({
+    page: searchParams.get("page") ?? undefined,
+    limit: searchParams.get("limit") ?? undefined,
+  });
+
+  try {
+    const result = await getModels({
+      userId: auth.principal.userId,
+      isPlatformAdmin: auth.principal.isPlatformAdmin,
+      page,
+      limit,
+      q: filters.data.q || undefined,
+      categoryId: filters.data.categoryId,
+      jurisdictionId: filters.data.jurisdictionId,
+      reviewStatus: filters.data.reviewStatus,
+      visibility: filters.data.visibility,
+      sort: filters.data.sort,
+    });
+
+    const items = result.items as ModelListItem[];
+
+    return NextResponse.json({
+      items,
+      total: result.total,
+      page: result.page,
+      limit: result.limit,
+      totalPages: result.totalPages,
+    });
+  } catch (error) {
+    return apiError(error, "Error al obtener los modelos");
+  }
 }
 
-export async function POST(request: Request) {
-  const body: ModelInput = await request.json();
+export async function POST(request: NextRequest): Promise<NextResponse> {
+  const auth = await requireApiPrincipal(request);
+  if (!auth.ok) return auth.response;
 
-  if (!body.title || !body.slug || !body.summary || !body.purpose || !body.contentMd) {
-    return NextResponse.json(
-      { error: { code: "VALIDATION_ERROR", message: "Missing required fields" } },
-      { status: 400 }
-    );
+  const body = await readJsonBody(request);
+  if (!body.ok) return body.response;
+
+  const parsed = createModelSchema.safeParse(body.data);
+  if (!parsed.success) return validationError(parsed.error);
+
+  try {
+    const model = await createModel(parsed.data, auth.principal.userId);
+    return NextResponse.json(model, { status: 201 });
+  } catch (error) {
+    if (error instanceof Error && error.message === "MODEL_SLUG_ALREADY_EXISTS") {
+      return errorResponse(409, error.message, "Ya existe un modelo con ese slug");
+    }
+
+    if (error instanceof Error && error.message === "MODEL_REFERENCE_NOT_FOUND") {
+      return errorResponse(422, error.message, "La categoría o jurisdicción indicada no existe");
+    }
+
+    return apiError(error, "Error al crear el modelo");
   }
-
-  if (models.some((model) => model.slug === body.slug)) {
-    return NextResponse.json(
-      { error: { code: "MODEL_SLUG_ALREADY_EXISTS", message: "A model with that slug already exists" } },
-      { status: 409 }
-    );
-  }
-
-  if (!referencesExist(body.categoryId, body.jurisdictionId)) {
-    return NextResponse.json(
-      { error: { code: "MODEL_REFERENCE_NOT_FOUND", message: "Category or jurisdiction not found" } },
-      { status: 422 }
-    );
-  }
-
-  const now = new Date().toISOString();
-
-  const newModel: Model = {
-    id: crypto.randomUUID(),
-    title: body.title,
-    slug: body.slug,
-    summary: body.summary,
-    purpose: body.purpose,
-    contentMd: body.contentMd,
-    whenToUse: body.whenToUse ?? null,
-    limitations: body.limitations ?? null,
-    requirements: body.requirements ?? null,
-    documentation: body.documentation ?? null,
-    visibility: body.visibility ?? "institution",
-    categoryId: body.categoryId ?? null,
-    jurisdictionId: body.jurisdictionId ?? null,
-    status: "borrador",
-    reviewedAt: null,
-    reviewedBy: null,
-    createdAt: now,
-    updatedAt: now,
-  };
-
-  models.push(newModel);
-
-  return NextResponse.json(newModel, { status: 201 });
 }

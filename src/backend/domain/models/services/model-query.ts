@@ -116,12 +116,12 @@ export function buildModelListSql(principal: Principal, filters: ModelListFilter
             m.slug,
             m.summary,
             m.visibility,
-            m.category_id,
-            m.jurisdiction_id,
+            m.category_id AS "categoryId",
+            m.jurisdiction_id AS "jurisdictionId",
             m.status,
-            m.created_by,
-            m.created_at,
-            m.updated_at
+            m.created_by AS "createdBy",
+            m.created_at AS "createdAt",
+            m.updated_at AS "updatedAt"
         FROM public.models m
         WHERE ${whereClause}
         ORDER BY ${orderClause}
