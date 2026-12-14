@@ -16,12 +16,13 @@ import { LIBRARY_KIND_LABELS, MODEL_STATUS_LABELS, type Model } from "@/types/mo
 import type { Source } from "@/types/source";
 import DocxDownloadButton from "@/components/DocxDownloadButton";
 import ReviewActions from "@/components/ReviewActions";
+import ModelAssistant from "@/components/ModelAssistant";
 
 type LoadStatus = "loading" | "ready" | "not-found" | "error";
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+function Section({ title, id, children }: { title: string; id?: string; children: React.ReactNode }) {
   return (
-    <section className="rounded-3xl bg-white p-6 shadow-xl shadow-slate-900/5 md:p-8">
+    <section id={id} className="rounded-3xl bg-white p-6 shadow-xl shadow-slate-900/5 md:p-8">
       <h2 className="mb-3 text-lg font-semibold text-primary">{title}</h2>
       {children}
     </section>
@@ -127,9 +128,24 @@ export default function ModelDetailPage() {
       <p className="text-sm text-slate-600">Autor: {model.authorName ?? "—"}</p>
 
       <div className="flex flex-wrap gap-3">
-        <CopyButton text={model.contentMd} />
-        <DownloadButton content={model.contentMd} fileName={`${model.slug}.md`} />
-        <DocxDownloadButton modelId={model.id} title={model.title} />
+        {model.libraryKind === "tramite" ? (
+          model.templateFileName ? (
+            <a
+              href={`/api/v1/models/${model.id}/template`}
+              className="inline-flex items-center justify-center rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
+            >
+              Descargar plantilla original
+            </a>
+          ) : (
+            <p className="text-sm text-amber-800">Esta base todavía no tiene una plantilla cargada.</p>
+          )
+        ) : (
+          <>
+            <CopyButton text={model.contentMd} />
+            <DownloadButton content={model.contentMd} fileName={`${model.slug}.md`} />
+            <DocxDownloadButton modelId={model.id} title={model.title} />
+          </>
+        )}
         {model.canEdit && (
           <Link
             href={`/biblioteca/${model.id}/editar`}
@@ -143,6 +159,8 @@ export default function ModelDetailPage() {
       {model.canEdit && (
         <ReviewActions modelId={model.id} currentStatus={model.status} onSuccess={loadModel} />
       )}
+
+      {isModel && <ModelAssistant modelId={model.id} />}
 
       <Section title="Propósito">
         <p className="text-slate-700">{model.purpose}</p>
@@ -181,11 +199,11 @@ export default function ModelDetailPage() {
         )}
       </Section>
 
-      <Section title={`Contenido de ${sectionName}`}>
+      <Section id="model-content" title={`Contenido de ${sectionName}`}>
         <MarkdownPreview content={model.contentMd} />
       </Section>
 
-      <Section title="Fuentes">
+      <Section id="model-sources" title="Fuentes">
         <ModelSources sources={sources} />
       </Section>
     </article>

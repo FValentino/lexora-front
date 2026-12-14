@@ -128,6 +128,7 @@ export function buildModelListSql(principal: Principal, filters: ModelListFilter
             m.jurisdiction_id AS "jurisdictionId",
             m.status,
             m.library_kind AS "libraryKind",
+            m.template_file_name AS "templateFileName",
             m.created_by AS "createdBy",
             m.created_at AS "createdAt",
             m.updated_at AS "updatedAt"

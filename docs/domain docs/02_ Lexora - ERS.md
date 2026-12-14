@@ -2,12 +2,14 @@
 
 # **Lexora — Plataforma de Asistencia Jurídica**
 
-**Versión:** 4.0
-**Fecha:** 22/10/2026
-**Estado:** Basado en el alcance aprobado (`00_ ALCANCE Y DECISIONES.md` v4)
+**Versión:** 5.0
+**Fecha:** 14/12/2026
+**Estado:** Baseline funcional y alcance MVP actualizado
 **Tipo de documento:** Especificación de Requisitos del Software (ERS)
 
 > **Nota de revisión.** Esta versión reemplaza a la 1.0. Los cambios principales son: la plataforma pasa a ser una herramienta de estudio con múltiples usuarios autenticados; se incorpora el archivo de casos y documentos con acceso explícito; se reemplaza el aislamiento por usuario por un modelo de visibilidad; y se formaliza el alcance del asistente de IA en niveles.
+
+> **Regla de precedencia.** Los requisitos de este documento son vinculantes. Cuando exista una diferencia con otro artefacto, se actualizan los artefactos inconsistentes; no se interpreta que este documento pierde vigencia.
 
 ---
 
@@ -92,6 +94,28 @@ Miembro del equipo responsable de la operación técnica del sistema. Gestiona u
 
 **Restricción:** no accede a casos de los que no sea miembro.
 
+### **2.4.5. Usuario anónimo**
+
+Persona sin sesión válida. Solo puede iniciar sesión. No puede listar ni consultar contenido protegido.
+
+## **2.5. Matriz de alcance funcional**
+
+| Módulo | Funcionalidad incluida | Prioridad MVP | Condición |
+|---|---|---|---|
+| Acceso | Inicio/cierre de sesión, sesión persistente, usuario actual y cambio de password | Debe tener | Obligatorio |
+| Usuarios | Alta, edición, listado, activación y desactivación | Debe tener | Solo administrador |
+| Biblioteca | Listado, búsqueda, filtros, detalle y clasificación de modelos | Debe tener | Obligatorio |
+| Biblioteca | Creación, edición, eliminación lógica y visibilidad de modelos | Debe tener | Creador o administrador |
+| Bibliografía | Registro, consulta, edición y asociación de fuentes jurídicas | Debe tener | Creador o administrador |
+| Revisión | Estado revisado con fecha y responsable | Debe tener | Obligatorio |
+| Exportación | Descarga DOCX y copia de texto | Debe tener | Obligatorio |
+| Administración | Categorías, jurisdicciones y búsquedas sin resultados | Debe tener | Categorías obligatorias; jurisdicción mínima Corrientes |
+| Casos | Crear, editar, listar, archivar y compartir casos | Debe tener | Obligatorio |
+| Documentos | Carga PDF firmada, confirmación, descarga firmada y eliminación | Debe tener | Obligatorio |
+| IA N1 | Explicar un modelo con citas verificadas | Debe tener | Condicionada a N0; si se retrasa no bloquea la biblioteca |
+| IA N2 | Adaptar un modelo con borrador y cambios señalados | Debería tener | Primer nivel posterior a N1 |
+| IA N3 | Preguntas libres sobre el corpus visible | Podría tener | Stretch; primer recorte |
+
 ---
 
 # **3. Requisitos funcionales**
@@ -112,9 +136,9 @@ El sistema debe permitir a un usuario autenticado modificar su propia contraseñ
 
 ### **RF-03. Gestionar usuarios**
 
-El sistema debe permitir al administrador listar usuarios y dar de alta nuevos usuarios con nombre, email, contraseña inicial y rol.
+El sistema debe permitir al administrador listar, consultar, crear, editar, activar y desactivar usuarios.
 
-**Criterio de aceptación:** un usuario creado por el administrador puede iniciar sesión con las credenciales asignadas.
+**Criterio de aceptación:** un usuario creado por el administrador puede iniciar sesión con las credenciales asignadas. Un usuario desactivado no puede iniciar sesión ni realizar operaciones protegidas. Un administrador no puede desactivarse a sí mismo.
 
 ### **RF-04. Acceso restringido al sistema**
 
@@ -314,6 +338,54 @@ El sistema debe aplicar límites de uso para controlar el costo y prevenir el ab
 
 **Restricción de alcance:** los niveles del asistente se incorporan de forma progresiva, según lo definido en `00_ ALCANCE Y DECISIONES.md`, sección 7. La biblioteca no depende de este módulo.
 
+### **RF-32. Consultar la sesión actual**
+
+El sistema debe permitir obtener los datos públicos del usuario asociado a la sesión activa.
+
+**Criterio de aceptación:** una cookie válida devuelve el usuario actual. Una cookie ausente, vencida o inválida responde `401`.
+
+### **RF-33. Administrar modelos y fuentes**
+
+El sistema debe permitir eliminar un modelo de manera lógica, consultar fuentes por listado o detalle, editar fuentes y eliminarlas solo si no están asociadas a modelos.
+
+**Criterio de aceptación:** el creador o un administrador puede administrar modelos que tiene permiso de editar. Una fuente asociada no se elimina silenciosamente y devuelve un conflicto cuando corresponda.
+
+### **RF-34. Editar y archivar casos**
+
+El sistema debe permitir al propietario modificar el título y la descripción de un caso y cambiar su estado a archivado.
+
+**Criterio de aceptación:** solo el propietario puede editar o archivar. Los colaboradores pueden continuar leyendo mientras sean miembros, pero no modifican la ficha ni el estado.
+
+### **RF-35. Consultar jurisdicciones**
+
+El sistema debe listar las jurisdicciones disponibles y permitir asociarlas a modelos y fuentes.
+
+**Criterio de aceptación:** la jurisdicción inicial `Corrientes` está disponible y puede utilizarse como filtro o referencia de clasificación.
+
+### **RF-36. Editar categorías**
+
+El sistema debe permitir modificar el nombre y la posición de una categoría sin romper su jerarquía.
+
+**Criterio de aceptación:** no puede excederse una profundidad de tres niveles ni existir nombres duplicados entre categorías hermanas.
+
+### **RF-37. Consultar miembros de un caso**
+
+El sistema debe permitir a cada miembro ver la lista de propietarios y colaboradores del caso.
+
+**Criterio de aceptación:** un usuario que no pertenece al caso no obtiene la lista ni confirma la existencia del caso.
+
+### **RF-38. Confirmar cargas de documentos**
+
+El sistema debe permitir confirmar que un archivo fue almacenado correctamente y exponerlo como disponible.
+
+**Criterio de aceptación:** una carga cancelada o fallida permanece pendiente y no puede descargarse.
+
+### **RF-39. Consultar búsquedas sin resultados**
+
+El sistema debe permitir al administrador consultar el historial de búsquedas que no tuvieron resultados y su fecha.
+
+**Criterio de aceptación:** el listado permite identificar términos faltantes sin mostrar datos personales ni texto de casos.
+
 ---
 
 # **4. Requisitos no funcionales**
@@ -365,6 +437,22 @@ Las reglas de validación de datos deben ser consistentes entre la interfaz y la
 ## **RNF-12. Registro de uso del asistente**
 
 El sistema debe registrar metadatos de uso del asistente (tipo de operación, modelo y consumo de tokens) sin almacenar el texto de las consultas ni de las respuestas.
+
+## **RNF-13. Seguridad de las sesiones**
+
+Las sesiones deben almacenarse en cookies `httpOnly`, con `SameSite=Lax` y `Secure` en producción. El frontend no debe leer ni conservar por sí mismo el identificador de sesión.
+
+## **RNF-14. Paginación y respuestas predecibles**
+
+Los listados deben aceptar paginación con límites acotados y devolver el total y la cantidad de páginas. Los errores deben seguir una estructura estable con código, mensaje y detalles opcionales.
+
+## **RNF-15. Retención y eliminación de archivos**
+
+El sistema debe conservar metadatos de cargas, eliminar físicamente el objeto o dejarlo inaccesible al eliminar el documento y evitar referencias permanentes. Las URLs emitidas deben tener vigencia corta.
+
+## **RNF-16. Auditoría mínima**
+
+Las operaciones críticas deben conservar suficiente información para investigar cambios de permisos, revisiones de contenido y uso del asistente, sin registrar datos sensibles de casos ni texto de consultas de IA.
 
 ---
 
@@ -576,20 +664,34 @@ El sistema debe registrar metadatos de uso del asistente (tipo de operación, mo
 
 # **8. Alcance del MVP**
 
-## **8.1. Incluido**
+## **8.1. MVP mínimo funcional**
 
-1. Autenticación con sesión, cambio de password y gestión de usuarios por el administrador.
-2. Biblioteca compartida de modelos con búsqueda y filtros.
-3. Ficha completa del modelo con requisitos, documentación, fuentes y estado de revisión.
-4. Alta y edición de modelos y fuentes por parte de los abogados.
-5. Categorías jerárquicas dinámicas y jurisdicciones.
-6. Descarga en DOCX y copia de texto.
-7. Casos con carpetas de documentos y acceso explícito entre abogados.
-8. Carga y descarga de documentos PDF con referencias firmadas.
-9. Asistente de IA por niveles, con citas verificables.
-10. Registro de búsquedas sin resultados.
+El MVP queda delimitado por los siguientes bloques. Se considera entregable solo si están completos los bloques marcados como obligatorios.
 
-## **8.2. Excluido**
+| Prioridad | Bloque | Funcionalidades mínimas |
+|---|---|---|
+| Obligatorio | Acceso | Login, logout, usuario actual y cambio de password |
+| Obligatorio | Usuarios | Alta, listado, edición y activación/desactivación por administrador |
+| Obligatorio | Biblioteca | Listado paginado, búsqueda full-text, filtros, detalle completo y gestión de visibilidad |
+| Obligatorio | Contenido | Crear y editar modelos; registrar, editar y asociar fuentes; categorías y jurisdicciones |
+| Obligatorio | Revisión | Estado de revisión, fecha y responsable |
+| Obligatorio | Exportación | Descarga DOCX y copia de texto |
+| Obligatorio | Casos | Crear, listar, editar, archivar y compartir casos |
+| Obligatorio | Documentos | Carga y descarga firmada de PDF hasta 10 MB, confirmación y eliminación |
+| Obligatorio | Seguridad | Autorización en servidor, aislamiento de casos, modelo privado y URLs temporales |
+| Obligatorio | Operación | Registro de búsquedas sin resultados y datos ficticios en desarrollo/demos |
+| Condicional | IA N1 | Explicar un modelo con citas verificables y negativa ante falta de evidencia |
+| Debería tener | IA N2 | Adaptación orientativa con cambios señalados y aviso profesional |
+| Stretch | IA N3 | Pregunta libre sobre el corpus visible |
+
+## **8.2. Límites de prioridad y recorte**
+
+1. **Núcleo del MVP:** biblioteca, fuentes, búsqueda, revisión, exportación y seguridad.
+2. **Segundo bloque obligatorio:** usuarios y colaboración por casos/documentos.
+3. **IA independiente:** N1 puede retrasarse sin inutilizar el sistema, pero si se entrega debe cumplir grounding y citación. N2 sigue a N1. N3 es el primer recorte.
+4. **Congelamiento:** una propuesta no entra al MVP si incrementa el alcance sin acercar al objetivo de encontrar un modelo útil y entenderlo en menos de dos minutos.
+
+## **8.3. Excluido del MVP**
 
 Multi-tenancy · registro público de usuarios · recuperación de password por email · verificación de email · gestión avanzada de expedientes · búsqueda dentro del contenido de archivos · versionado de documentos · antivirus · notificaciones · métricas avanzadas · pagos · integraciones con sistemas judiciales · internacionalización · envío de documentos de casos al asistente.
 
@@ -615,6 +717,20 @@ El MVP se considera funcionalmente validado cuando:
 12. La interfaz permite completar el flujo principal sin dificultades relevantes.
 
 La validación incluye pruebas funcionales, pruebas de autorización y una evaluación de uso con la profesional de referencia.
+
+## **9.1. Trazabilidad de requisitos**
+
+| Área | Requisitos principales | Contrato/API | Evidencia |
+|---|---|---|---|
+| Sesión y usuarios | RF-01 a RF-04, RF-32 | `auth.yaml`, `users.yaml` | Pruebas AUTH |
+| Biblioteca | RF-05 a RF-11, RF-33 | `models.yaml` | Pruebas MOD |
+| Fuentes | RF-12 a RF-14, RF-33 | `sources.yaml`, `models.yaml` | Pruebas de fuentes |
+| Exportación | RF-15 y RF-16 | `export.yaml` | Prueba de DOCX |
+| Casos y membresía | RF-17 a RF-19, RF-34, RF-37 | `cases.yaml` | Pruebas CASE |
+| Documentos | RF-20 a RF-22, RF-38 | `documents.yaml` | Pruebas DOC |
+| Categorías y jurisdicción | RF-23, RF-24, RF-35, RF-36 | `categories.yaml`, `jurisdictions.yaml` | Pruebas de integración |
+| Observabilidad | RF-25, RF-39 | `admin.yaml` | Prueba de registros |
+| IA | RF-26 a RF-31 | `ai.yaml` | Conjunto de evaluación N0 |
 
 ---
 

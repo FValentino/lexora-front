@@ -21,6 +21,13 @@ import { syncModelSources } from "@/lib/syncModelSources";
 import type { Source } from "@/types/source";
 import MarkdownEditor from "@/components/MarkdownEditor";
 import { slugifyModelTitle } from "@/lib/modelSlug";
+import FilePicker from "@/components/ui/FilePicker";
+import { formatFileSize } from "@/lib/format";
+import {
+  MAX_TEMPLATE_FILE_NAME_LENGTH,
+  MAX_TEMPLATE_FILE_SIZE,
+  TEMPLATE_ACCEPTED_EXTENSIONS,
+} from "@/constants/templateFiles";
 
 type ModelFormProps = {
   model?: Model;
@@ -54,6 +61,8 @@ export default function ModelForm({ model, initialSources = [], initialLibraryKi
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<ModelFieldErrors>({});
   const [selectedSources, setSelectedSources] = useState<Source[]>(initialSources);
+  const [templateFile, setTemplateFile] = useState<File | null>(null);
+  const [templateError, setTemplateError] = useState<string | null>(null);
   const router = useRouter();
   const { catalogs, hasError: catalogsFailed } = useCatalogs();
 
@@ -67,7 +76,24 @@ export default function ModelForm({ model, initialSources = [], initialLibraryKi
     label: jurisdiction.name,
   }));
   const currentVisibility = model?.visibility ?? "institution";
-  const libraryKindOptions = Object.entries(LIBRARY_KIND_LABELS).map(([value, label]) => ({ value, label }));
+  const libraryKindOptions = Object.entries(LIBRARY_KIND_LABELS)
+    .filter(([value]) => !model || (model.libraryKind === "tramite" ? value === "tramite" : value !== "tramite"))
+    .map(([value, label]) => ({ value, label }));
+
+  function handleTemplateSelect(file: File) {
+    const extension = file.name.toLowerCase().slice(file.name.lastIndexOf("."));
+    const validationError = file.name.length > MAX_TEMPLATE_FILE_NAME_LENGTH
+      ? "El nombre del archivo es demasiado largo."
+      : file.size < 1 || file.size > MAX_TEMPLATE_FILE_SIZE
+        ? `El archivo debe pesar hasta ${formatFileSize(MAX_TEMPLATE_FILE_SIZE)}.`
+        : !TEMPLATE_ACCEPTED_EXTENSIONS.some((allowedExtension) => allowedExtension === extension)
+          ? "Elegí un archivo DOCX, PDF o TXT."
+          : null;
+
+    setTemplateError(validationError);
+    setTemplateFile(validationError ? null : file);
+    if (!validationError) setError(null);
+  }
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -89,7 +115,11 @@ export default function ModelForm({ model, initialSources = [], initialLibraryKi
       jurisdictionId: readOptional(formData, "jurisdictionId"),
     };
 
-    const errors = validateModel(data);
+    const errors = validateModel({
+      ...data,
+      contentMd: libraryKind === "tramite" ? model?.contentMd ?? "plantilla" : data.contentMd,
+    });
+    if (libraryKind === "tramite") delete errors.contentMd;
     const firstInvalidField = Object.keys(errors)[0];
 
     setFieldErrors(errors);
@@ -99,18 +129,90 @@ export default function ModelForm({ model, initialSources = [], initialLibraryKi
       focusField(firstInvalidField);
       return;
     }
+    if (
+      libraryKind === "tramite" &&
+      !templateFile &&
+      (!model || !model.templateFileName)
+    ) {
+      setTemplateError("Subí una plantilla para poder crear la base de trámite.");
+      setError("Elegí un archivo de plantilla.");
+      focusField("template-file");
+      return;
+    }
+    if (templateError) {
+      setError("Revisá el archivo de plantilla.");
+      focusField("template-file");
+      return;
+    }
 
     setError(null);
     setIsSaving(true);
 
     try {
-      const response = await fetch(model ? `/api/v1/models/${model.id}` : "/api/v1/models", {
-        ...jsonRequest,
-        method: model ? "PATCH" : "POST",
-        body: JSON.stringify(model ? data : { ...data, visibility }),
-      });
+      let response: Response;
+      const needsTemplateUpload = libraryKind === "tramite" && Boolean(templateFile);
+      if (libraryKind === "tramite" && !model) {
+        if (!templateFile) {
+          setError("Elegí un archivo de plantilla.");
+          return;
+        }
+        const multipart = new FormData();
+        for (const [key, value] of Object.entries({ ...data, visibility })) {
+          multipart.append(key, value ?? "");
+        }
+        multipart.append("templateFile", templateFile);
+        response = await fetch("/api/v1/models/tramites", {
+          method: "POST",
+          credentials: "include",
+          body: multipart,
+        });
+      } else if (model && needsTemplateUpload) {
+        if (!templateFile) {
+          setError("Elegí un archivo de plantilla.");
+          return;
+        }
+        const multipart = new FormData();
+        for (const [key, value] of Object.entries({ ...data, visibility })) {
+          if (key === "contentMd") continue;
+          multipart.append(key, value ?? "");
+        }
+        multipart.append("templateFile", templateFile);
+        response = await fetch(`/api/v1/models/${model.id}/template`, {
+          method: "PUT",
+          credentials: "include",
+          body: multipart,
+        });
+      } else {
+        const payload = libraryKind === "tramite"
+          ? Object.fromEntries(Object.entries(data).filter(([key]) => key !== "contentMd"))
+          : data;
+        response = await fetch(model ? `/api/v1/models/${model.id}` : "/api/v1/models", {
+          ...jsonRequest,
+          method: model ? "PATCH" : "POST",
+          body: JSON.stringify(model ? payload : { ...payload, visibility }),
+        });
+      }
 
-      if (response.ok && model && visibility !== model.visibility) {
+      if (!response.ok) {
+        let responseMessage: string | null = null;
+        try {
+          const responseBody = await response.json();
+          responseMessage = responseBody?.error?.message ?? null;
+        } catch {
+          responseMessage = null;
+        }
+
+        if (response.status === 409) {
+          setFieldErrors({ slug: "Ya existe un trámite con ese título. Modificalo para generar otro slug." });
+          setError("Revisá los campos marcados en rojo.");
+          focusField("title");
+        } else {
+          setError(responseMessage ?? "No se pudo guardar el trámite. Intentá de nuevo.");
+        }
+        return;
+      }
+
+      if (model && !needsTemplateUpload && visibility !== model.visibility) {
         const visibilityResponse = await fetch(`/api/v1/models/${model.id}/visibility`, {
           ...jsonRequest,
           method: "PATCH",
@@ -123,30 +225,24 @@ export default function ModelForm({ model, initialSources = [], initialLibraryKi
         }
       }
 
-      if (response.ok) {
-        const savedModel: Model = await response.json();
-        const sourcesSaved = await syncModelSources(savedModel.id, selectedSources);
+      const savedModel: Model = model
+        ? {
+            ...model,
+            ...data,
+            libraryKind,
+            visibility,
+            contentMd: libraryKind === "tramite" ? model.contentMd : data.contentMd,
+            templateFileName: templateFile?.name ?? model.templateFileName,
+          }
+        : await response.json();
+      const sourcesSaved = await syncModelSources(savedModel.id, selectedSources);
 
-        if (!sourcesSaved) {
-          setError("El modelo se guardó, pero no se pudieron actualizar todas las fuentes.");
-          return;
-        }
-
-        router.push(savedModel.libraryKind === "modelo" ? "/biblioteca" : "/biblioteca/tramites");
+      if (!sourcesSaved) {
+        setError("El trámite se guardó, pero no se pudieron actualizar todas las fuentes.");
         return;
       }
 
-      if (response.status === 409) {
-        setFieldErrors({ slug: "Ya existe un modelo con ese título. Modificalo para generar otro slug." });
-        setError("Revisá los campos marcados en rojo.");
-        focusField("title");
-      } else if (response.status === 422) {
-        setError("La categoría o la jurisdicción elegida no existe. Elegí otra.");
-      } else if (response.status === 404) {
-        setError("El modelo ya no existe.");
-      } else {
-        setError("No se pudo guardar el modelo. Intentá de nuevo.");
-      }
+      router.push(savedModel.libraryKind === "modelo" ? "/biblioteca" : "/biblioteca/tramites");
     } catch {
       setError("No se pudo conectar con el servidor. Revisá tu conexión e intentá de nuevo.");
     } finally {
@@ -170,7 +266,37 @@ export default function ModelForm({ model, initialSources = [], initialLibraryKi
       </p>
       <Textarea label="Resumen" name="summary" rows={2} required defaultValue={model?.summary} error={fieldErrors.summary} />
       <Textarea label="Propósito" name="purpose" rows={2} required defaultValue={model?.purpose} error={fieldErrors.purpose} />
-      <MarkdownEditor label="Contenido" name="contentMd" required defaultValue={model?.contentMd} error={fieldErrors.contentMd} />
+      {libraryKind === "tramite" ? (
+        <div className="my-3 w-full">
+          <p className="mb-2 text-center text-sm text-slate-600">
+            Usá marcadores en mayúsculas, por ejemplo {"{{NOMBRE_CLIENTE}}"} o {"{{PRECIO}}"}.
+            Se aceptan DOCX, PDF con texto seleccionable y TXT.
+          </p>
+          {model?.templateFileName && (
+            <p className="mb-2 text-center text-sm text-slate-600">
+              Plantilla actual:{" "}
+              <a className="font-medium text-accent underline" href={`/api/v1/models/${model.id}/template`}>
+                {model.templateFileName}
+              </a>
+            </p>
+          )}
+          <FilePicker
+            id="template-file"
+            label={templateFile ? "Elegir otra plantilla" : model?.templateFileName ? "Reemplazar plantilla" : "Elegir plantilla"}
+            hint="DOCX, PDF o TXT · máximo 10 MB"
+            accept={TEMPLATE_ACCEPTED_EXTENSIONS}
+            error={templateError}
+            onSelect={handleTemplateSelect}
+          />
+          {templateFile && (
+            <p className="mt-2 text-center text-sm text-slate-600">
+              {templateFile.name} · {formatFileSize(templateFile.size)}
+            </p>
+          )}
+        </div>
+      ) : (
+        <MarkdownEditor label="Contenido" name="contentMd" required defaultValue={model?.contentMd} error={fieldErrors.contentMd} />
+      )}
       <Textarea label="Cuándo usarlo" name="whenToUse" rows={2} defaultValue={model?.whenToUse ?? undefined} />
       <Textarea label="Limitaciones" name="limitations" rows={2} defaultValue={model?.limitations ?? undefined} />
       <Textarea label="Requisitos" name="requirements" rows={2} defaultValue={model?.requirements ?? undefined} />
@@ -184,7 +310,15 @@ export default function ModelForm({ model, initialSources = [], initialLibraryKi
         name="libraryKind"
         options={libraryKindOptions}
         defaultValue={libraryKind}
-        onChange={(event) => setLibraryKind(event.target.value as LibraryKind)}
+        onChange={(event) => {
+          const nextKind = event.target.value as LibraryKind;
+          setLibraryKind(nextKind);
+          if (nextKind !== "tramite") {
+            setTemplateFile(null);
+            setTemplateError(null);
+            setError(null);
+          }
+        }}
       />
 
       <Select

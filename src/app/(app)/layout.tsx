@@ -1,16 +1,26 @@
 import Navbar from "@/components/Navbar";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
+import { io } from "next/cache";
 import { getServerPrincipal } from "@/backend/features/auth/services/server-session";
 
 // The auth guard must run before rendering children, so this segment is allowed to block.
 export const instant = false;
 
-export default async function AppLayout({
+export default function AppLayout({
     children
 }: {
     children: React.ReactNode;
 }) {
+    return (
+        <Suspense fallback={<p role="status">Cargando...</p>}>
+            <AuthenticatedAppLayout>{children}</AuthenticatedAppLayout>
+        </Suspense>
+    );
+}
+
+async function AuthenticatedAppLayout({ children }: { children: React.ReactNode }) {
+    await io();
     const principal = await getServerPrincipal();
 
     if (!principal) {

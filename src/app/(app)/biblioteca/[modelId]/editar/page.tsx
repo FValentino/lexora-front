@@ -92,10 +92,18 @@ export default function EditModelPage() {
   return (
     <>
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="text-2xl md:text-3xl font-bold">Editar modelo</h1>
+        <h1 className="text-2xl md:text-3xl font-bold">
+          {model.libraryKind === "tramite"
+            ? "Editar base de trámite"
+            : model.libraryKind === "reporte"
+              ? "Editar base de reporte"
+              : "Editar modelo"}
+        </h1>
         <div className="flex flex-col items-center gap-2 sm:flex-row">
           <CopyButton text={model.contentMd} />
-          <DocxDownloadButton modelId={model.id} title={model.title} />
+          {model.libraryKind !== "tramite" && (
+            <DocxDownloadButton modelId={model.id} title={model.title} />
+          )}
         </div>
       </div>
       <div className="rounded-3xl bg-white p-6 shadow-xl shadow-slate-900/5 md:p-10">

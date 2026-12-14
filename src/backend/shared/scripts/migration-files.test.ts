@@ -65,4 +65,6 @@ test("the repository migrations directory contains all application migrations", 
     assert.equal(files.includes("00000000000005_documents.ts"), true);
     assert.equal(files.includes("00000000000006_category_sources.ts"), true);
     assert.equal(files.includes("00000000000007_library_resources.ts"), true);
+    assert.equal(files.includes("00000000000008_ai_usage.ts"), true);
+    assert.equal(files.includes("00000000000009_model_templates.ts"), true);
 });

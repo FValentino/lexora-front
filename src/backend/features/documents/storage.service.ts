@@ -239,6 +239,70 @@ export async function readLocalDownload(params: {
   }
 }
 
+export async function readStoredObject(params: {
+  documentId: string;
+  storageKey: string;
+  maxBytes: number;
+}): Promise<Buffer> {
+  if (storageDriver() === "local") {
+    const filePath = localFilePath(params.documentId);
+    const fileStats = await stat(filePath);
+    if (fileStats.size > params.maxBytes) {
+      throw new Error("STORED_OBJECT_TOO_LARGE");
+    }
+    const file = await readFile(filePath);
+    if (file.byteLength > params.maxBytes) {
+      throw new Error("STORED_OBJECT_TOO_LARGE");
+    }
+    return file;
+  }
+
+  const { client: s3, bucket } = getR2Client();
+  const response = await s3.send(
+    new GetObjectCommand({ Bucket: bucket, Key: params.storageKey }),
+  );
+  if (!response.Body) {
+    throw new Error("STORED_OBJECT_EMPTY");
+  }
+  if (response.ContentLength !== undefined && response.ContentLength > params.maxBytes) {
+    throw new Error("STORED_OBJECT_TOO_LARGE");
+  }
+
+  const bytes = await response.Body.transformToByteArray();
+  if (bytes.byteLength > params.maxBytes) {
+    throw new Error("STORED_OBJECT_TOO_LARGE");
+  }
+  return Buffer.from(bytes);
+}
+
+export async function storeStoredObject(params: {
+  documentId: string;
+  storageKey: string;
+  contentType: string;
+  body: Uint8Array;
+}): Promise<void> {
+  const bytes = Buffer.from(params.body);
+  if (bytes.length < 1 || bytes.length > MAX_DOCUMENT_SIZE) {
+    throw new Error("STORED_OBJECT_SIZE_INVALID");
+  }
+
+  if (storageDriver() === "local") {
+    await mkdir(localRoot(), { recursive: true });
+    await writeFile(localFilePath(params.documentId), bytes, { flag: "wx" });
+    return;
+  }
+
+  const { client: s3, bucket } = getR2Client();
+  await s3.send(
+    new PutObjectCommand({
+      Bucket: bucket,
+      Key: params.storageKey,
+      Body: bytes,
+      ContentType: params.contentType,
+    }),
+  );
+}
+
 export async function storedObjectMatches(
   storageKey: string,
   documentId: string,

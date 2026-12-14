@@ -14,7 +14,7 @@ export default async function NewLibraryTemplatePage({
     <>
       <h1 className="mb-4 text-2xl font-bold md:text-3xl">{title}</h1>
       <p className="mb-4 max-w-3xl text-sm text-slate-600">
-        Esta base es reutilizable y no corresponde a un caso concreto. La generación automática desde casos podrá incorporarse más adelante.
+        Esta base es reutilizable y no corresponde a un caso concreto. Usá marcadores como {"{{NOMBRE_CLIENTE}}"} en el documento; desde un caso podrás revisar los datos sugeridos con sus citas y generar un borrador.
       </p>
       <div className="rounded-3xl bg-white p-6 shadow-xl shadow-slate-900/5 md:p-10">
         <ModelForm initialLibraryKind={libraryKind} />

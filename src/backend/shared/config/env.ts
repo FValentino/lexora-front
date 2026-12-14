@@ -46,4 +46,13 @@ export const env = {
     R2_BUCKET: process.env.R2_BUCKET,
     R2_ACCESS_KEY_ID: process.env.R2_ACCESS_KEY_ID,
     R2_SECRET_ACCESS_KEY: process.env.R2_SECRET_ACCESS_KEY,
+    GROQ_API_KEY: process.env.GROQ_API_KEY,
+    AI_GROQ_BASE_URL: process.env.AI_GROQ_BASE_URL || "https://api.groq.com/openai/v1",
+    AI_GROQ_MODEL: process.env.AI_GROQ_MODEL || "gpt-oss-120b",
+    AI_TIMEOUT_MS: getIntegerEnv("AI_TIMEOUT_MS", 30_000),
+    AI_RATE_LIMIT_WINDOW_MS: getIntegerEnv("AI_RATE_LIMIT_WINDOW_MS", 60_000),
+    AI_RATE_LIMIT_MAX_REQUESTS: getIntegerEnv("AI_RATE_LIMIT_MAX_REQUESTS", 10),
+    AI_DAILY_TOKEN_BUDGET: getIntegerEnv("AI_DAILY_TOKEN_BUDGET", 20_000),
+    AI_MAX_CONTEXT_CHARS: getIntegerEnv("AI_MAX_CONTEXT_CHARS", 12_000),
+    AI_MAX_OUTPUT_TOKENS: getIntegerEnv("AI_MAX_OUTPUT_TOKENS", 2_000),
 };

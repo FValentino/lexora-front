@@ -45,6 +45,21 @@ export class Model {
     @Column({ name: "library_kind", type: "varchar", length: 20, default: "modelo" })
     libraryKind!: "modelo" | "tramite" | "reporte";
 
+    @Column({ name: "template_file_id", type: "uuid", nullable: true })
+    templateFileId!: string | null;
+
+    @Column({ name: "template_storage_key", type: "text", nullable: true })
+    templateStorageKey!: string | null;
+
+    @Column({ name: "template_file_name", type: "varchar", length: 255, nullable: true })
+    templateFileName!: string | null;
+
+    @Column({ name: "template_content_type", type: "varchar", length: 100, nullable: true })
+    templateContentType!: string | null;
+
+    @Column({ name: "template_size_bytes", type: "integer", nullable: true })
+    templateSizeBytes!: number | null;
+
     @Column({ name: "search_vector", type: "tsvector", select: false, insert: false, update: false })
     searchVector!: string;
 

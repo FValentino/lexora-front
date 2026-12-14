@@ -6,6 +6,7 @@ import CaseDocuments from "@/components/CaseDocuments";
 import CaseInfo from "@/components/CaseInfo";
 import CaseLoader from "@/components/CaseLoader";
 import BackLink from "@/components/ui/BackLink";
+import CaseTemplateFill from "@/components/CaseTemplateFill";
 
 export default function CaseDetailPage() {
   const { caseId } = useParams<{ caseId: string }>();
@@ -19,6 +20,7 @@ export default function CaseDetailPage() {
             <CaseInfo caseDetail={caseDetail} />
             <CaseMembers caseDetail={caseDetail} onChanged={reloadCase} />
             <CaseDocuments caseId={caseDetail.id} myRole={caseDetail.myRole} />
+            <CaseTemplateFill caseId={caseDetail.id} />
           </div>
         )}
       </CaseLoader>

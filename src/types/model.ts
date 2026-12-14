@@ -28,6 +28,9 @@ export type Model = {
   purpose: string;
   contentMd: string;
   libraryKind: LibraryKind;
+  templateFileName: string | null;
+  templateContentType: string | null;
+  templateSizeBytes: number | null;
   whenToUse: string | null;
   limitations: string | null;
   requirements: string | null;
@@ -56,6 +59,7 @@ export type ModelListItem = Pick<
   | "jurisdictionId"
   | "status"
   | "libraryKind"
+  | "templateFileName"
   | "createdAt"
   | "updatedAt"
 > & {

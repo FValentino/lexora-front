@@ -43,7 +43,7 @@ export default function ModelSources({ sources }: { sources: Source[] }) {
       {error && <p role="alert" className="mb-2 text-sm text-red-700">{error}</p>}
       <ul className="flex flex-col divide-y divide-slate-100">
         {sources.map((source) => (
-          <li key={source.id} className="flex flex-col gap-1 py-3 first:pt-0 last:pb-0">
+          <li id={`source-${source.id}`} key={source.id} className="flex scroll-mt-6 flex-col gap-1 py-3 first:pt-0 last:pb-0">
             <span className="text-xs uppercase tracking-wide text-slate-500">
               {SOURCE_TYPE_LABELS[source.type]}
               {source.issuer ? ` · ${source.issuer}` : ""}

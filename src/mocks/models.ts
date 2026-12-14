@@ -20,6 +20,9 @@ type MockModel = Pick<Model, "id" | "title" | "slug" | "summary" | "purpose" | "
 function createMockModel(data: MockModel): Model {
   return {
     contentMd: `# ${data.title}\n\nTexto del modelo de ejemplo.`,
+    templateFileName: null,
+    templateContentType: null,
+    templateSizeBytes: null,
     whenToUse: null,
     limitations: null,
     requirements: null,

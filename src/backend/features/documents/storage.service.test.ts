@@ -89,6 +89,22 @@ test("local upload stores bytes and download URL retrieves them", async () => {
   const downloaded = await storage.readLocalDownload({ documentId, token: downloadToken });
 
   assert.deepEqual(downloaded, contents);
+  assert.deepEqual(
+    await storage.readStoredObject({
+      documentId,
+      storageKey: `cases/example/${documentId}`,
+      maxBytes: contents.byteLength,
+    }),
+    contents,
+  );
+  await assert.rejects(
+    storage.readStoredObject({
+      documentId,
+      storageKey: `cases/example/${documentId}`,
+      maxBytes: contents.byteLength - 1,
+    }),
+    /STORED_OBJECT_TOO_LARGE/,
+  );
 });
 
 test("expired local storage tokens are rejected", () => {
