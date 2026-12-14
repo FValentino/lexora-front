@@ -31,6 +31,7 @@ function createMockModel(data: MockModel): Model {
     reviewedAt: null,
     reviewedBy: null,
     reviewerName: null,
+    authorName: null,
     updatedAt: data.createdAt,
     ...(data.reviewedBy && { reviewerName: REVIEWER_NAME }),
     ...data,

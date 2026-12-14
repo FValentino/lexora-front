@@ -160,10 +160,17 @@ export async function getModelById(modelId: string, userId: string, isPlatformAd
             [model.reviewedBy],
         )
         : [];
+    const authorRows: Array<{ fullName: string }> = model.createdBy
+        ? await AppDataSource.query(
+            `SELECT full_name AS "fullName" FROM public.users WHERE id = $1`,
+            [model.createdBy],
+        )
+        : [];
 
     return {
         ...model,
         reviewerName: reviewerRows[0]?.fullName ?? null,
+        authorName: authorRows[0]?.fullName ?? null,
         sources
     };
 }

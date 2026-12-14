@@ -123,6 +123,7 @@ export default function ModelDetailPage() {
 
       <MissingInfoAlert model={model} sources={sources} />
       <ReviewInfo model={model} />
+      <p className="text-sm text-slate-600">Autor: {model.authorName ?? "—"}</p>
 
       <div className="flex flex-wrap gap-3">
         <CopyButton text={model.contentMd} />

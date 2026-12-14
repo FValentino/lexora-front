@@ -39,6 +39,7 @@ export type Model = {
   reviewedAt: string | null;
   reviewedBy: string | null;
   reviewerName?: string | null;
+  authorName: string | null;
   canEdit?: boolean;
   createdAt: string;
   updatedAt: string;
