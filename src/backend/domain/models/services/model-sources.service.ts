@@ -7,12 +7,14 @@ interface ModelAccessRow {
     id: string;
     createdBy: string;
     visibility: Visibility;
+    categoryId: string | null;
 }
 
 interface SourceAccessRow {
     id: string;
     createdBy: string;
     visibility: string;
+    status: string;
 }
 
 const SOURCE_COLUMNS = `
@@ -21,6 +23,10 @@ const SOURCE_COLUMNS = `
     s.title,
     s.issuer,
     s.url,
+    s.file_name AS "fileName",
+    s.content_type AS "contentType",
+    s.size_bytes AS "sizeBytes",
+    s.status,
     s.jurisdiction_id AS "jurisdictionId",
     s.published_at AS "publishedAt",
     s.reviewed_at AS "reviewedAt",
@@ -32,7 +38,8 @@ const SOURCE_COLUMNS = `
 
 async function findModelAccess(modelId: string): Promise<ModelAccessRow | null> {
     const rows = await AppDataSource.query(
-        `SELECT id, created_by AS "createdBy", visibility FROM public.models WHERE id = $1`,
+        `SELECT id, created_by AS "createdBy", visibility, category_id AS "categoryId"
+         FROM public.models WHERE id = $1`,
         [modelId]
     );
 
@@ -41,7 +48,7 @@ async function findModelAccess(modelId: string): Promise<ModelAccessRow | null> 
 
 async function findSourceAccess(sourceId: string): Promise<SourceAccessRow | null> {
     const rows = await AppDataSource.query(
-        `SELECT id, created_by AS "createdBy", visibility FROM public.sources WHERE id = $1`,
+        `SELECT id, created_by AS "createdBy", visibility, status FROM public.sources WHERE id = $1`,
         [sourceId]
     );
 
@@ -89,6 +96,7 @@ export async function getModelSources(modelId: string, principal: Principal) {
          FROM public.model_sources ms
          INNER JOIN public.sources s ON s.id = ms.source_id
          WHERE ms.model_id = $1
+           AND s.status = 'disponible'
            AND ${sourceVisibility.sql}
          ORDER BY ms.created_at DESC`,
         [modelId, ...sourceVisibility.params]
@@ -106,28 +114,44 @@ export async function associateSourceToModel(modelId: string, sourceId: string, 
 
     const source = await findSourceAccess(sourceId);
 
-    if (!source || !canRead(principal, toResource(source))) {
+    if (!source || !canRead(principal, toResource(source)) || source.status !== "disponible") {
         return { error: "SOURCE_NOT_FOUND" };
     }
 
-    const result = await AppDataSource.query(
-        `INSERT INTO public.model_sources (model_id, source_id)
-         VALUES ($1, $2)
-         ON CONFLICT (model_id, source_id) DO NOTHING
-         RETURNING source_id`,
-        [modelId, sourceId]
-    );
+    const result = await AppDataSource.transaction(async (manager) => {
+        const inserted = await manager.query(
+            `INSERT INTO public.model_sources (model_id, source_id)
+             VALUES ($1, $2)
+             ON CONFLICT (model_id, source_id) DO NOTHING
+             RETURNING source_id`,
+            [modelId, sourceId]
+        );
 
-    if (result.length === 0) {
+        if (inserted.length === 0) return null;
+
+        if (access.model.categoryId) {
+            await manager.query(
+                `
+                INSERT INTO public.category_sources (category_id, source_id)
+                VALUES ($1, $2)
+                ON CONFLICT DO NOTHING
+                `,
+                [access.model.categoryId, sourceId]
+            );
+        }
+
+        const rows = await manager.query(
+            `SELECT ${SOURCE_COLUMNS} FROM public.sources s WHERE s.id = $1`,
+            [sourceId]
+        );
+        return rows[0] ?? null;
+    });
+
+    if (!result) {
         return { error: "SOURCE_ALREADY_ASSOCIATED" };
     }
 
-    const rows = await AppDataSource.query(
-        `SELECT ${SOURCE_COLUMNS} FROM public.sources s WHERE s.id = $1`,
-        [sourceId]
-    );
-
-    return { source: rows[0] };
+    return { source: result };
 }
 
 export async function disassociateSourceFromModel(modelId: string, sourceId: string, principal: Principal) {
@@ -166,7 +190,8 @@ export async function replaceModelSources(
 
     const result = await AppDataSource.transaction(async (manager) => {
         const modelRows: ModelAccessRow[] = await manager.query(
-            `SELECT id, created_by AS "createdBy", visibility FROM public.models WHERE id = $1`,
+            `SELECT id, created_by AS "createdBy", visibility, category_id AS "categoryId"
+             FROM public.models WHERE id = $1`,
             [modelId],
         );
         const model = modelRows[0];
@@ -182,9 +207,10 @@ export async function replaceModelSources(
         if (uniqueSourceIds.length > 0) {
             const sourceVisibility = buildVisibilityClause(principal, "s", 2);
             const visibleSources: SourceAccessRow[] = await manager.query(
-                `SELECT s.id, s.created_by AS "createdBy", s.visibility
+                `SELECT s.id, s.created_by AS "createdBy", s.visibility, s.status
                  FROM public.sources s
                  WHERE s.id = ANY($1::uuid[])
+                   AND s.status = 'disponible'
                    AND ${sourceVisibility.sql}`,
                 [uniqueSourceIds, ...sourceVisibility.params],
             );
@@ -206,6 +232,18 @@ export async function replaceModelSources(
                  VALUES ($1, $2)
                  ON CONFLICT (model_id, source_id) DO NOTHING`,
                 [modelId, sourceId],
+            );
+        }
+
+        if (model.categoryId && uniqueSourceIds.length > 0) {
+            await manager.query(
+                `
+                INSERT INTO public.category_sources (category_id, source_id)
+                SELECT $1, source_id
+                FROM unnest($2::uuid[]) AS selected_sources(source_id)
+                ON CONFLICT DO NOTHING
+                `,
+                [model.categoryId, uniqueSourceIds],
             );
         }
 

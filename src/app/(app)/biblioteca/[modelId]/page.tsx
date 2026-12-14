@@ -13,7 +13,7 @@ import ModelSources from "@/components/ModelSources";
 import ReviewInfo from "@/components/ReviewInfo";
 import MissingInfoAlert from "@/components/MissingInfoAlert";
 import { categoryPath, useCatalogs } from "@/hooks/useCatalogs";
-import { MODEL_STATUS_LABELS, type Model } from "@/types/model";
+import { LIBRARY_KIND_LABELS, MODEL_STATUS_LABELS, type Model } from "@/types/model";
 import type { Source } from "@/types/source";
 
 type LoadStatus = "loading" | "ready" | "not-found" | "unauthorized" | "error";
@@ -111,15 +111,20 @@ export default function ModelDetailPage() {
 
   const category = catalogs?.categories.find((c) => c.id === model.categoryId);
   const jurisdiction = catalogs?.jurisdictions.find((j) => j.id === model.jurisdictionId);
+  const isModel = model.libraryKind === "modelo";
+  const sectionName = isModel ? "modelo" : model.libraryKind === "tramite" ? "trámite" : "reporte";
 
   return (
     <article className="flex flex-col gap-5">
-      <Link href="/biblioteca" className="text-sm text-primary-mid hover:underline">
-        ← Volver a la biblioteca
+      <Link href={isModel ? "/biblioteca" : "/biblioteca/tramites"} className="text-sm text-primary-mid hover:underline">
+        ← Volver a {isModel ? "modelos" : "trámites y reportes"}
       </Link>
 
       <header className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-2 text-xs">
+          <span className="rounded-full bg-slate-100 px-3 py-1 text-slate-700">
+            {LIBRARY_KIND_LABELS[model.libraryKind]}
+          </span>
           <span className="rounded-full bg-primary-light px-3 py-1 font-semibold text-primary">
             {MODEL_STATUS_LABELS[model.status]}
           </span>
@@ -155,7 +160,7 @@ export default function ModelDetailPage() {
             href={`/biblioteca/${model.id}/editar`}
             className="inline-flex items-center justify-center rounded-full bg-primary px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary-mid"
           >
-            Editar modelo
+            {isModel ? "Editar modelo" : `Editar base de ${sectionName}`}
           </Link>
         )}
       </div>
@@ -197,7 +202,7 @@ export default function ModelDetailPage() {
         )}
       </Section>
 
-      <Section title="Contenido del modelo">
+      <Section title={`Contenido de ${sectionName}`}>
         <MarkdownPreview content={model.contentMd} />
       </Section>
 

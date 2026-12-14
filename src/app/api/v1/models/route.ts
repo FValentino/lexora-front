@@ -7,6 +7,7 @@ import type { ReviewStatus } from "@/backend/domain/models/services/model-query"
 import { createModelSchema } from "@/backend/domain/models/schemas/models.schema";
 import { parsePagination } from "@/backend/shared/utils/pagination";
 import type { ModelListItem } from "@/types/model";
+import type { LibraryKind } from "@/types/model";
 import { apiError, requireApiPrincipal } from "../_api-http";
 import { errorResponse, readJsonBody, validationError } from "../auth/_auth-http";
 import { z } from "zod";
@@ -17,6 +18,7 @@ const REVIEW_STATUSES = [
   "revisado",
   "requiere_actualizacion",
 ] as const satisfies readonly ReviewStatus[];
+const LIBRARY_KINDS = ["modelo", "tramite", "reporte"] as const satisfies readonly LibraryKind[];
 
 const modelFiltersSchema = z.object({
   q: z.string().trim().optional(),
@@ -25,6 +27,7 @@ const modelFiltersSchema = z.object({
   reviewStatus: z.enum(REVIEW_STATUSES).optional(),
   visibility: z.enum(["institution", "private"]).optional(),
   sort: z.enum(["relevance", "updatedAt", "createdAt", "title"]).optional(),
+  libraryKind: z.enum(LIBRARY_KINDS).optional(),
 });
 
 export async function GET(request: NextRequest): Promise<NextResponse> {
@@ -39,6 +42,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     reviewStatus: searchParams.get("reviewStatus") || undefined,
     visibility: searchParams.get("visibility") || undefined,
     sort: searchParams.get("sort") || undefined,
+    libraryKind: searchParams.get("libraryKind") || undefined,
   });
 
   if (!filters.success) {
@@ -70,6 +74,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       reviewStatus: filters.data.reviewStatus,
       visibility: filters.data.visibility,
       sort: filters.data.sort,
+      libraryKind: filters.data.libraryKind,
     });
 
     const items = result.items as ModelListItem[];

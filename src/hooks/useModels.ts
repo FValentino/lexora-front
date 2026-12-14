@@ -1,5 +1,5 @@
 import { usePaginatedList } from "@/hooks/usePaginatedList";
-import type { ModelListItem } from "@/types/model";
+import type { LibraryKind, ModelListItem } from "@/types/model";
 
 export type ModelFilters = {
   q?: string;
@@ -7,6 +7,7 @@ export type ModelFilters = {
   jurisdictionId?: string;
   reviewStatus?: string;
   page?: number;
+  libraryKind?: LibraryKind;
 };
 
 export function useModels(filters: ModelFilters) {

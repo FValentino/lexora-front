@@ -34,6 +34,7 @@ function createMockModel(data: MockModel): Model {
     updatedAt: data.createdAt,
     ...(data.reviewedBy && { reviewerName: REVIEWER_NAME }),
     ...data,
+    libraryKind: data.libraryKind ?? "modelo",
   };
 }
 

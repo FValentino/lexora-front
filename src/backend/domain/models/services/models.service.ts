@@ -4,6 +4,7 @@ import type { Principal, Visibility } from "../../../shared/authorization/author
 import { canRead, canWrite } from "../../../shared/authorization/authorization.service";
 import { buildModelListSql, sourceVisibilityForModel } from "./model-query";
 import type { ModelSort, ReviewStatus } from "./model-query";
+import type { LibraryKind } from "@/types/model";
 
 interface GetModelsParams {
     userId: string;
@@ -16,6 +17,7 @@ interface GetModelsParams {
     reviewStatus?: ReviewStatus;
     visibility?: Visibility;
     sort?: ModelSort;
+    libraryKind?: LibraryKind;
 }
 
 interface CreateModelData {
@@ -24,6 +26,7 @@ interface CreateModelData {
     summary: string;
     purpose: string;
     contentMd: string;
+    libraryKind?: LibraryKind;
     whenToUse?: string | null;
     limitations?: string | null;
     requirements?: string | null;
@@ -39,6 +42,7 @@ interface UpdateModelData {
     summary?: string;
     purpose?: string;
     contentMd?: string;
+    libraryKind?: LibraryKind;
     whenToUse?: string | null;
     limitations?: string | null;
     requirements?: string | null;
@@ -130,6 +134,10 @@ export async function getModelById(modelId: string, userId: string, isPlatformAd
             s.title,
             s.issuer,
             s.url,
+            s.file_name AS "fileName",
+            s.content_type AS "contentType",
+            s.size_bytes AS "sizeBytes",
+            s.status,
             s.jurisdiction_id AS "jurisdictionId",
             s.published_at AS "publishedAt",
             s.reviewed_at AS "reviewedAt",
@@ -140,6 +148,7 @@ export async function getModelById(modelId: string, userId: string, isPlatformAd
         FROM public.model_sources ms
         INNER JOIN public.sources s ON s.id = ms.source_id
         WHERE ms.model_id = $1
+          AND s.status = 'disponible'
           AND ${sourceVisibility.clause}
         ORDER BY ms.created_at DESC
         `,

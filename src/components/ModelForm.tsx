@@ -9,7 +9,13 @@ import Select from "@/components/ui/Select";
 import { AlertIcon } from "@/components/icons";
 import { useCatalogs, categoryPath } from "@/hooks/useCatalogs";
 import { validateModel, type ModelFieldErrors } from "@/lib/modelValidation";
-import type { Model, ModelInput, ModelVisibility } from "@/types/model";
+import {
+  LIBRARY_KIND_LABELS,
+  type LibraryKind,
+  type Model,
+  type ModelInput,
+  type ModelVisibility,
+} from "@/types/model";
 import SourcesField from "@/components/SourcesField";
 import { syncModelSources } from "@/lib/syncModelSources";
 import type { Source } from "@/types/source";
@@ -19,6 +25,7 @@ import { slugifyModelTitle } from "@/lib/modelSlug";
 type ModelFormProps = {
   model?: Model;
   initialSources?: Source[];
+  initialLibraryKind?: LibraryKind;
 };
 
 function readText(formData: FormData, name: string) {
@@ -39,8 +46,10 @@ const jsonRequest = {
   credentials: "include" as const,
 };
 
-export default function ModelForm({ model, initialSources = [] }: ModelFormProps) {
+export default function ModelForm({ model, initialSources = [], initialLibraryKind = "modelo" }: ModelFormProps) {
   const [title, setTitle] = useState(model?.title ?? "");
+  const [libraryKind, setLibraryKind] = useState<LibraryKind>(model?.libraryKind ?? initialLibraryKind);
+  const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(model?.categoryId ?? null);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<ModelFieldErrors>({});
@@ -52,11 +61,13 @@ export default function ModelForm({ model, initialSources = [] }: ModelFormProps
   const categoryOptions = categories
     .map((category) => ({ value: category.id, label: categoryPath(category, categories) }))
     .sort((a, b) => a.label.localeCompare(b.label));
+  const selectedCategory = categories.find((category) => category.id === selectedCategoryId);
   const jurisdictionOptions = (catalogs?.jurisdictions ?? []).map((jurisdiction) => ({
     value: jurisdiction.id,
     label: jurisdiction.name,
   }));
   const currentVisibility = model?.visibility ?? "institution";
+  const libraryKindOptions = Object.entries(LIBRARY_KIND_LABELS).map(([value, label]) => ({ value, label }));
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -69,6 +80,7 @@ export default function ModelForm({ model, initialSources = [] }: ModelFormProps
       summary: readText(formData, "summary"),
       purpose: readText(formData, "purpose"),
       contentMd: readText(formData, "contentMd"),
+      libraryKind,
       whenToUse: readOptional(formData, "whenToUse"),
       limitations: readOptional(formData, "limitations"),
       requirements: readOptional(formData, "requirements"),
@@ -120,7 +132,7 @@ export default function ModelForm({ model, initialSources = [] }: ModelFormProps
           return;
         }
 
-        router.push("/biblioteca");
+        router.push(savedModel.libraryKind === "modelo" ? "/biblioteca" : "/biblioteca/tramites");
         return;
       }
 
@@ -168,6 +180,14 @@ export default function ModelForm({ model, initialSources = [] }: ModelFormProps
       </p>
 
       <Select
+        label="Tipo de contenido"
+        name="libraryKind"
+        options={libraryKindOptions}
+        defaultValue={libraryKind}
+        onChange={(event) => setLibraryKind(event.target.value as LibraryKind)}
+      />
+
+      <Select
         key={catalogs ? "category-ready" : "category-loading"}
         label="Categoría"
         name="categoryId"
@@ -175,6 +195,7 @@ export default function ModelForm({ model, initialSources = [] }: ModelFormProps
         options={categoryOptions}
         disabled={!catalogs}
         defaultValue={model?.categoryId ?? undefined}
+        onChange={(event) => setSelectedCategoryId(event.target.value || null)}
       />
       <Select
         key={catalogs ? "jurisdiction-ready" : "jurisdiction-loading"}
@@ -201,7 +222,12 @@ export default function ModelForm({ model, initialSources = [] }: ModelFormProps
         </label>
       </fieldset>
 
-      <SourcesField selected={selectedSources} onChange={setSelectedSources} />
+      <SourcesField
+        categoryId={selectedCategoryId}
+        categoryName={selectedCategory ? categoryPath(selectedCategory, categories) : null}
+        selected={selectedSources}
+        onChange={setSelectedSources}
+      />
 
       {error && (
         <div role="alert" className="mb-3 flex items-center justify-center gap-2 rounded-2xl border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-700">

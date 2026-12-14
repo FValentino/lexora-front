@@ -11,6 +11,7 @@ const SOURCE_TYPES = ["legislacion", "jurisprudencia", "doctrina", "link", "bibl
 const sourceFiltersSchema = z.object({
   type: z.enum(SOURCE_TYPES).optional(),
   q: z.string().trim().optional(),
+  categoryId: z.uuid().optional(),
 });
 
 export async function GET(request: NextRequest): Promise<NextResponse> {
@@ -21,6 +22,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   const filters = sourceFiltersSchema.safeParse({
     type: searchParams.get("type") || undefined,
     q: searchParams.get("q") ?? undefined,
+    categoryId: searchParams.get("categoryId") || undefined,
   });
 
   if (!filters.success) {
@@ -75,6 +77,9 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       return errorResponse(409, "SOURCE_EXISTS", "Ya existe una fuente con esa URL", {
         existing: result.source,
       });
+    }
+    if ("invalidCategory" in result) {
+      return errorResponse(422, "VALIDATION_ERROR", "La categoría seleccionada no existe");
     }
 
     return NextResponse.json({ data: result }, { status: 201 });
