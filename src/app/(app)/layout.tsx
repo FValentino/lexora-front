@@ -1,11 +1,22 @@
 import Navbar from "@/components/Navbar";
 import { Suspense } from "react";
+import { redirect } from "next/navigation";
+import { getServerPrincipal } from "@/backend/features/auth/services/server-session";
 
-export default function AppLayout({
+// The auth guard must run before rendering children, so this segment is allowed to block.
+export const instant = false;
+
+export default async function AppLayout({
     children
 }: {
     children: React.ReactNode;
 }) {
+    const principal = await getServerPrincipal();
+
+    if (!principal) {
+        redirect("/login");
+    }
+
     return (
         <>
             <header className="bg-white border-b border-neutral-200">
