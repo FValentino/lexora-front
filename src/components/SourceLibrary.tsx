@@ -3,11 +3,15 @@
 import { useEffect, useState } from "react";
 import Button from "@/components/ui/Button";
 import EmptyState from "@/components/ui/EmptyState";
+import Select from "@/components/ui/Select";
 import Pagination from "@/components/Pagination";
 import SourceFormDialog from "@/components/SourceFormDialog";
 import { AlertIcon, BookIcon } from "@/components/icons";
 import { SOURCE_TYPE_LABELS, type Source } from "@/types/source";
+import { categoryPath, useCatalogs } from "@/hooks/useCatalogs";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+
+const TYPE_OPTIONS = Object.entries(SOURCE_TYPE_LABELS).map(([value, label]) => ({ value, label }));
 
 type SourceResponse = {
   items: Source[];
@@ -28,8 +32,12 @@ function isSafeUrl(value: string) {
 
 export default function SourceLibrary() {
   const [query, setQuery] = useState("");
+  const [typeFilter, setTypeFilter] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState("");
   const debouncedQuery = useDebouncedValue(query.trim(), 350);
-  const criteriaKey = debouncedQuery;
+  const { catalogs } = useCatalogs();
+  const criteriaKey = JSON.stringify({ q: debouncedQuery, type: typeFilter, categoryId: categoryFilter });
+  const hasFilters = debouncedQuery !== "" || typeFilter !== "" || categoryFilter !== "";
   const [pageState, setPageState] = useState({ criteriaKey, page: 1 });
   const page = pageState.criteriaKey === criteriaKey ? pageState.page : 1;
   const [retryIndex, setRetryIndex] = useState(0);
@@ -49,6 +57,8 @@ export default function SourceLibrary() {
   useEffect(() => {
     const controller = new AbortController();
     const params = new URLSearchParams({ q: debouncedQuery, page: String(page), limit: "20" });
+    if (typeFilter) params.set("type", typeFilter);
+    if (categoryFilter) params.set("categoryId", categoryFilter);
 
     async function load() {
       try {
@@ -68,7 +78,7 @@ export default function SourceLibrary() {
 
     void load();
     return () => controller.abort();
-  }, [debouncedQuery, page, requestKey, retryIndex]);
+  }, [debouncedQuery, typeFilter, categoryFilter, page, requestKey, retryIndex]);
 
   async function downloadSource(source: Source) {
     setDownloadingId(source.id);
@@ -93,6 +103,11 @@ export default function SourceLibrary() {
     setRetryIndex((value) => value + 1);
   }
 
+  const categories = catalogs?.categories ?? [];
+  const categoryOptions = categories
+    .map((category) => ({ value: category.id, label: categoryPath(category, categories) }))
+    .sort((a, b) => a.label.localeCompare(b.label));
+
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-3 sm:flex-row">
@@ -106,6 +121,24 @@ export default function SourceLibrary() {
           className="w-full rounded-full border border-slate-300 bg-white px-5 py-2.5 text-slate-900 placeholder:text-slate-400 outline-none focus:border-primary-mid focus:ring-3 focus:ring-primary-mid/25"
         />
         <Button onClick={() => setIsCreateOpen(true)}>+ Nueva fuente</Button>
+      </div>
+
+      <div className="grid gap-1 sm:grid-cols-2">
+        <Select
+          label="Tipo"
+          name="source-filter-type"
+          placeholder="Todos"
+          options={TYPE_OPTIONS}
+          onChange={(event) => setTypeFilter(event.target.value)}
+        />
+        <Select
+          label="Categoría"
+          name="source-filter-category"
+          placeholder="Todas"
+          options={categoryOptions}
+          disabled={!catalogs}
+          onChange={(event) => setCategoryFilter(event.target.value)}
+        />
       </div>
 
       {downloadError && <p role="alert" className="text-center text-sm text-red-700">{downloadError}</p>}
@@ -122,8 +155,8 @@ export default function SourceLibrary() {
       )}
       {status === "ready" && data?.items.length === 0 && (
         <EmptyState
-          title={debouncedQuery ? "No se encontraron fuentes" : "Todavía no hay fuentes"}
-          description={debouncedQuery ? "Probá con otra búsqueda." : "Agregá enlaces o archivos para compartirlos con el estudio."}
+          title={hasFilters ? "No se encontraron fuentes" : "Todavía no hay fuentes"}
+          description={hasFilters ? "Probá con otra búsqueda o cambiá los filtros." : "Agregá enlaces o archivos para compartirlos con el estudio."}
           icon={<BookIcon />}
         />
       )}
